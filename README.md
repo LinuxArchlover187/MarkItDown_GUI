@@ -1,6 +1,6 @@
 # MarkItDown GUI
 
-Eine einfache macOS-Oberfläche (Tkinter), um Dateien mit dem Python-Paket
+Eine einfache Oberfläche (Tkinter), um Dateien mit dem Python-Paket
 [`markitdown`](https://github.com/microsoft/markitdown) in Markdown umzuwandeln.
 
 ## Funktionen
