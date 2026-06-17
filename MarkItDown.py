@@ -131,15 +131,27 @@ def installation_fertig(ergebnis, upgrade=False):
             # nicht zuverlässig austauschen – darum zum Neustart bitten.
             status_label.config(text="✓ Update installiert – bitte das Programm neu starten",
                                 fg=SUCCESS)
+            messagebox.showinfo(
+                "Download abgeschlossen",
+                "Das Update wurde heruntergeladen und installiert.\n\n"
+                "Bitte starte das Programm neu.")
             return
         importlib.invalidate_caches()
         try:
             from markitdown import MarkItDown as MD
             MarkItDown = MD
             status_label.config(text="✓ markitdown installiert – bereit", fg=SUCCESS)
+            messagebox.showinfo(
+                "Download abgeschlossen",
+                "markitdown wurde heruntergeladen und installiert.\n\n"
+                "Du kannst jetzt Dateien konvertieren.")
         except ImportError:
             status_label.config(text="Installation abgeschlossen – bitte das Programm neu starten",
                                 fg=SUCCESS)
+            messagebox.showinfo(
+                "Download abgeschlossen",
+                "markitdown wurde heruntergeladen und installiert.\n\n"
+                "Bitte starte das Programm neu.")
     else:
         zeilen = (ergebnis.stderr or "").strip().splitlines()
         detail = zeilen[-1] if zeilen else "unbekannter Fehler"
@@ -436,12 +448,19 @@ update_link.bind("<Leave>", lambda e: update_link.config(fg=SUBTEXT))
 # Statuszeile
 status_label = tk.Label(root, text="Bereit", font=("Helvetica", 12),
                         bg=BG, fg=SUBTEXT, wraplength=420)
-status_label.pack(side="bottom", pady=(0, 16))
+status_label.pack(side="bottom", pady=(12, 16))
 
 if MarkItDown is None:
     status_label.config(
         text="markitdown ist nicht installiert – Klick auf den Button startet die Installation",
         fg=ERROR)
+
+# Fensterhöhe an den tatsächlichen Inhalt anpassen, statt sie fest zu verdrahten.
+# Unter Windows rendern die Schriften größer; mit fester Höhe würden der
+# Update-Link und die Statuszeile sonst aneinanderstoßen ("Bereit" unlesbar).
+# Etwas Puffer, damit auch mehrzeilige Statusmeldungen Platz haben (nicht skalierbar).
+root.update_idletasks()
+root.geometry(f"480x{root.winfo_reqheight() + 24}")
 
 # Nach einem Update beim nächsten Start das Ergebnis prüfen (Fenster zuerst zeigen).
 root.after(400, update_ergebnis_pruefen)
