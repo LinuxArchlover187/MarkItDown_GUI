@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Startet die MarkItDown-GUI mit dem Python, in dem markitdown installiert ist.
+# Das Skript liegt als Kopie in der App (Resources/Gui.py), weil macOS
+# Finder-Apps den Zugriff auf den Schreibtisch verwehrt (TCC).
+# "arch -arm64": LaunchServices startet das Universal-Python sonst als
+# x86_64, wofür numpy nicht installiert ist.
+# Nach Änderungen am Original: app_aktualisieren.sh ausführen.
+cd "$HOME"
+APP_DIR="${0:A:h:h}"
+exec arch -arm64 "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3" \
+    "$APP_DIR/Resources/Gui.py"

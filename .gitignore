@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Claude Code lokale Einstellungen
+.claude/settings.local.json
+
+# markitdown Update-Marker
+.markitdown_gui_update.json
