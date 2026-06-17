@@ -1,38 +1,38 @@
 # MarkItDown GUI
 
-Eine einfache Oberfläche (Tkinter), um Dateien mit dem Python-Paket
-[`markitdown`](https://github.com/microsoft/markitdown) in Markdown umzuwandeln.
+A simple interface (Tkinter) for converting files to Markdown using the
+Python package [`markitdown`](https://github.com/microsoft/markitdown).
 
-## Funktionen
+## Features
 
-- Dateien per Dialog auswählen und in Markdown konvertieren (bis zu 20 pro Durchgang)
-- Dunkles Theme mit Violett-Akzent
-- Installiert `markitdown[all]` bei Bedarf direkt aus der Oberfläche
-- Prüft auf kompatible Updates innerhalb der Versionsspanne `>=0.1,<0.2`
-- Als signierte `MarkItDown.app` für macOS verpackt
+- Pick files via a dialog and convert them to Markdown (up to 20 per run)
+- Dark theme with a purple accent
+- Installs `markitdown[all]` on demand, directly from the interface
+- Checks for compatible updates within the version range `>=0.1,<0.2`
+- Packaged as a signed `MarkItDown.app` for macOS
 
-## Verwendung
+## Usage
 
-Direkt als Skript:
+Run directly as a script:
 
 ```sh
 python3 MarkItDown.py
 ```
 
-Oder die mitgelieferte App `MarkItDown.app` per Doppelklick starten.
+Or double-click the bundled `MarkItDown.app`.
 
-## Entwicklung
+## Development
 
-Nach Änderungen an `MarkItDown.py` die App neu bauen und signieren:
+After changing `MarkItDown.py`, rebuild and re-sign the app:
 
 ```sh
 ./app_aktualisieren.sh
 ```
 
-Das Skript kopiert `MarkItDown.py` nach `MarkItDown.app/Contents/Resources/Gui.py`
-und signiert die App neu.
+The script copies `MarkItDown.py` to `MarkItDown.app/Contents/Resources/Gui.py`
+and re-signs the app.
 
-## Voraussetzungen
+## Requirements
 
-- macOS mit Python 3
-- `markitdown[all]` (kann über die Oberfläche installiert werden)
+- macOS with Python 3
+- `markitdown[all]` (can be installed from within the interface)
