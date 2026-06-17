@@ -13,13 +13,24 @@ Python package [`markitdown`](https://github.com/microsoft/markitdown).
 
 ## Usage
 
-Run directly as a script:
+### macOS
+
+Double-click the bundled `MarkItDown.app`, or run the script directly:
 
 ```sh
 python3 MarkItDown.py
 ```
 
-Or double-click the bundled `MarkItDown.app`.
+### Windows
+
+No code editor is required — only Python.
+
+1. Install **Python 3** from [python.org](https://www.python.org/downloads/windows/)
+   (enable "Add python.exe to PATH" during setup).
+2. Double-click **`MarkItDown.pyw`**. The `.pyw` extension launches the GUI with
+   `pythonw`, so it starts without a console window.
+
+Alternatively, run `python MarkItDown.py` from a terminal.
 
 ## Development
 
@@ -34,5 +45,6 @@ and re-signs the app.
 
 ## Requirements
 
-- macOS with Python 3
+- macOS or Windows with Python 3
 - `markitdown[all]` (can be installed from within the interface)
+- Optional: `ffmpeg` for audio transcription
