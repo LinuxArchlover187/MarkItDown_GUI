@@ -15,7 +15,17 @@ Python package [`markitdown`](https://github.com/microsoft/markitdown).
 
 ### macOS
 
-Double-click the bundled `MarkItDown.app`, or run the script directly:
+No code editor is required — only Python.
+
+1. Install **Python 3** from [python.org](https://www.python.org/downloads/macos/).
+2. Double-click **`MarkItDown.app`**.
+   - On the first launch macOS may block it ("unidentified developer", because the
+     app is only ad-hoc signed). Then right-click the app → **Open** → **Open**, or
+     allow it under System Settings → Privacy & Security → **Open Anyway**.
+   - The app launches with a python.org Python 3.13 on Apple Silicon. If it does not
+     open, use the script below instead.
+
+Alternatively, run the script directly with any Python 3:
 
 ```sh
 python3 MarkItDown.py
