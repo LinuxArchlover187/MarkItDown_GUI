@@ -1,7 +1,13 @@
 # MarkItDown GUI
 
-A simple interface (Tkinter) for converting files to Markdown using the
-Python package [`markitdown`](https://github.com/microsoft/markitdown).
+An **unofficial**, third-party graphical interface (Tkinter) for converting
+files to Markdown. It is a thin GUI wrapper around the Python package
+[`markitdown`](https://github.com/microsoft/markitdown).
+
+> **Disclaimer:** This project is **not affiliated with, endorsed by, or
+> associated with Microsoft**. `markitdown` is Microsoft's open-source package;
+> this repository only provides a separate desktop GUI that installs and uses
+> that package. All trademarks belong to their respective owners.
 
 ## Features
 
@@ -58,3 +64,13 @@ and re-signs the app.
 - macOS or Windows with Python 3
 - `markitdown[all]` (can be installed from within the interface)
 - Optional: `ffmpeg` for audio transcription
+
+## License
+
+This GUI is released under the [MIT License](LICENSE).
+
+It depends on Microsoft's [`markitdown`](https://github.com/microsoft/markitdown)
+package, which is licensed separately (also MIT) and is downloaded from PyPI at
+runtime — it is **not** bundled in this repository.
+
+Parts of this project were created with the help of AI tools.

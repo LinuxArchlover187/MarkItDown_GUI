@@ -396,13 +396,13 @@ if sys.platform == "win32":
         pass
 
 root = tk.Tk()
-root.title("MarkItDown")
+root.title("MarkItDown GUI")
 root.geometry("480x460")
 root.configure(bg=BG)
 root.resizable(False, False)
 
 # Kopfbereich
-tk.Label(root, text="MarkItDown", font=(FONT, 26, "bold"),
+tk.Label(root, text="MarkItDown GUI", font=(FONT, 26, "bold"),
          bg=BG, fg=TEXT).pack(pady=(28, 2))
 tk.Label(root, text="Dokumente in Markdown umwandeln",
          font=(FONT, 13), bg=BG, fg=SUBTEXT).pack()

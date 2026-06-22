@@ -33,6 +33,9 @@ SUBTEXT = "#9a9ab2"
 SUCCESS = "#4caf82"
 ERROR = "#e06c75"
 
+# Schriftart: native Systemschrift je Plattform (Windows: Segoe UI, sonst Helvetica).
+FONT = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+
 # Limit pro Durchgang, damit das Programm nicht überlastet wird
 MAX_DATEIEN = 20
 
@@ -131,15 +134,27 @@ def installation_fertig(ergebnis, upgrade=False):
             # nicht zuverlässig austauschen – darum zum Neustart bitten.
             status_label.config(text="✓ Update installiert – bitte das Programm neu starten",
                                 fg=SUCCESS)
+            messagebox.showinfo(
+                "Download abgeschlossen",
+                "Das Update wurde heruntergeladen und installiert.\n\n"
+                "Bitte starte das Programm neu.")
             return
         importlib.invalidate_caches()
         try:
             from markitdown import MarkItDown as MD
             MarkItDown = MD
             status_label.config(text="✓ markitdown installiert – bereit", fg=SUCCESS)
+            messagebox.showinfo(
+                "Download abgeschlossen",
+                "markitdown wurde heruntergeladen und installiert.\n\n"
+                "Du kannst jetzt Dateien konvertieren.")
         except ImportError:
             status_label.config(text="Installation abgeschlossen – bitte das Programm neu starten",
                                 fg=SUCCESS)
+            messagebox.showinfo(
+                "Download abgeschlossen",
+                "markitdown wurde heruntergeladen und installiert.\n\n"
+                "Bitte starte das Programm neu.")
     else:
         zeilen = (ergebnis.stderr or "").strip().splitlines()
         detail = zeilen[-1] if zeilen else "unbekannter Fehler"
@@ -371,24 +386,33 @@ def datei_waehlen(event=None):
                      kwargs=argumente, daemon=True).start()
 
 
+# Auf Windows mit Bildschirmskalierung wirkt Tkinter sonst unscharf. DPI-Awareness
+# muss vor dem Erzeugen des Fensters gesetzt werden, damit Tk die echte DPI nutzt.
+if sys.platform == "win32":
+    try:
+        from ctypes import windll
+        windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:
+        pass
+
 root = tk.Tk()
-root.title("MarkItDown")
+root.title("MarkItDown GUI")
 root.geometry("480x460")
 root.configure(bg=BG)
 root.resizable(False, False)
 
 # Kopfbereich
-tk.Label(root, text="MarkItDown", font=("Helvetica", 26, "bold"),
+tk.Label(root, text="MarkItDown GUI", font=(FONT, 26, "bold"),
          bg=BG, fg=TEXT).pack(pady=(28, 2))
 tk.Label(root, text="Dokumente in Markdown umwandeln",
-         font=("Helvetica", 13), bg=BG, fg=SUBTEXT).pack()
+         font=(FONT, 13), bg=BG, fg=SUBTEXT).pack()
 
 # Datei-Karte
 card = tk.Frame(root, bg=CARD)
 card.pack(fill="x", padx=32, pady=(24, 0), ipady=18)
 
 datei_label = tk.Label(card, text="Noch keine Dateien ausgewählt",
-                       font=("Helvetica", 13), bg=CARD, fg=SUBTEXT)
+                       font=(FONT, 13), bg=CARD, fg=SUBTEXT)
 datei_label.pack(pady=(14, 8))
 
 # Unterstützte Formate (Quelle: github.com/microsoft/markitdown)
@@ -401,16 +425,16 @@ formate = [
 format_frame = tk.Frame(card, bg=CARD)
 format_frame.pack(pady=(0, 4))
 for zeile, (kategorie, liste) in enumerate(formate):
-    tk.Label(format_frame, text=kategorie, font=("Helvetica", 11, "bold"),
+    tk.Label(format_frame, text=kategorie, font=(FONT, 11, "bold"),
              bg=CARD, fg=ACCENT_HOVER, anchor="e", width=11).grid(
         row=zeile, column=0, sticky="e", padx=(0, 8), pady=1)
-    tk.Label(format_frame, text=liste, font=("Helvetica", 11),
+    tk.Label(format_frame, text=liste, font=(FONT, 11),
              bg=CARD, fg=SUBTEXT, anchor="w").grid(
         row=zeile, column=1, sticky="w", pady=1)
 
 # Button (Label statt tk.Button, damit die Farbe auch auf macOS sichtbar ist)
 btn = tk.Label(root, text="Dateien auswählen & konvertieren",
-               font=("Helvetica", 14, "bold"), bg=ACCENT, fg="white",
+               font=(FONT, 14, "bold"), bg=ACCENT, fg="white",
                padx=24, pady=12)
 btn.pack(pady=24)
 try:
@@ -423,7 +447,7 @@ btn.bind("<Leave>", lambda e: btn.config(bg=ACCENT))
 
 # Update-Link (dezent unter dem Button)
 update_link = tk.Label(root, text="Auf Updates prüfen",
-                       font=("Helvetica", 11, "underline"), bg=BG, fg=SUBTEXT)
+                       font=(FONT, 11, "underline"), bg=BG, fg=SUBTEXT)
 update_link.pack()
 try:
     update_link.config(cursor="pointinghand")  # macOS
@@ -434,14 +458,28 @@ update_link.bind("<Enter>", lambda e: update_link.config(fg=ACCENT_HOVER))
 update_link.bind("<Leave>", lambda e: update_link.config(fg=SUBTEXT))
 
 # Statuszeile
-status_label = tk.Label(root, text="Bereit", font=("Helvetica", 12),
+status_label = tk.Label(root, text="Bereit", font=(FONT, 12),
                         bg=BG, fg=SUBTEXT, wraplength=420)
-status_label.pack(side="bottom", pady=(0, 16))
+status_label.pack(side="bottom", pady=(12, 16))
 
 if MarkItDown is None:
     status_label.config(
         text="markitdown ist nicht installiert – Klick auf den Button startet die Installation",
         fg=ERROR)
+
+# Fenstergröße an den tatsächlichen Inhalt anpassen, statt sie fest zu verdrahten.
+# Unter Windows rendern die Schriften größer; mit fester Höhe würden der
+# Update-Link und die Statuszeile sonst aneinanderstoßen ("Bereit" unlesbar).
+# Auf Windows zusätzlich die Breite an die Bildschirmskalierung anpassen, damit der
+# Inhalt bei 125/150 % nicht zu eng wird (Schriften skaliert Tk bereits selbst).
+# Etwas Puffer, damit auch mehrzeilige Statusmeldungen Platz haben (nicht skalierbar).
+root.update_idletasks()
+if sys.platform == "win32":
+    skala = root.winfo_fpixels("1i") / 96.0  # 1.0 bei 100 %, 1.5 bei 150 %
+else:
+    skala = 1.0
+breite = int(480 * skala)
+root.geometry(f"{breite}x{root.winfo_reqheight() + int(24 * skala)}")
 
 # Nach einem Update beim nächsten Start das Ergebnis prüfen (Fenster zuerst zeigen).
 root.after(400, update_ergebnis_pruefen)
