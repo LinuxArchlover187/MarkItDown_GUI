@@ -255,6 +255,8 @@ TEXT = "#e6e6f0"
 SUBTEXT = "#9a9ab2"
 SUCCESS = "#4caf82"
 ERROR = "#e06c75"
+BUTTON_BG = "#2a2a3e"        # Hauptbutton: dunkel, passend zum Hintergrund (wie CARD)
+BUTTON_HOVER = "#353550"     # Hauptbutton beim Überfahren
 
 # Schriftart: native Systemschrift je Plattform (Windows: Segoe UI, sonst Helvetica).
 FONT = "Segoe UI" if sys.platform == "win32" else "Helvetica"
@@ -717,7 +719,7 @@ for zeile, (kategorie, liste) in enumerate(formate):
 
 # Button (Label statt tk.Button, damit die Farbe auch auf macOS sichtbar ist)
 btn = tk.Label(root, text=t("button"),
-               font=(FONT, 14, "bold"), bg=ACCENT, fg="white",
+               font=(FONT, 14, "bold"), bg=BUTTON_BG, fg="white",
                padx=24, pady=12)
 btn.pack(pady=24)
 try:
@@ -725,8 +727,8 @@ try:
 except tk.TclError:
     btn.config(cursor="hand2")  # Windows / Linux
 btn.bind("<Button-1>", datei_waehlen)
-btn.bind("<Enter>", lambda e: btn.config(bg=ACCENT_HOVER))
-btn.bind("<Leave>", lambda e: btn.config(bg=ACCENT))
+btn.bind("<Enter>", lambda e: btn.config(bg=BUTTON_HOVER))
+btn.bind("<Leave>", lambda e: btn.config(bg=BUTTON_BG))
 
 # Update-Link (dezent unter dem Button)
 update_link = tk.Label(root, text=t("update_link"),
