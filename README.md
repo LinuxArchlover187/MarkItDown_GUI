@@ -12,15 +12,14 @@ files to Markdown. It is a thin GUI wrapper around the Python package
 ## Features
 
 - Pick files via a dialog and convert them to Markdown (up to 20 per run)
-- Dark theme with a purple accent
-- Settings menu (gear icon, top right) → **Colors:** five color schemes (violet, blue,
-  green, amber, light) and a custom accent color; the choice is saved in
-  `~/.markitdown_gui_settings.json`
+- Dark theme with a purple accent (default); five color schemes and a custom accent
+  color in the settings menu (see [Settings](#settings))
 - Progress bar during conversion, installation and update checks
 - Installs `markitdown[all]` on demand, directly from the interface
 - Checks for compatible updates of the `markitdown` package within the version range `>=0.1,<0.2`
   (the GUI itself is not updated by this check; update it via `git pull`)
 - Restarts itself automatically after a `markitdown` update
+- Interface in German or English, depending on the system language
 - Packaged as a signed `MarkItDown.app` for macOS
 
 ## Usage
@@ -213,16 +212,6 @@ To remove the entry, delete this file:
 rm ~/.local/share/applications/markitdown-gui.desktop
 ```
 
-#### Updating
-
-- **With git:** open a terminal in the `MarkItDown_GUI` folder and run `git pull`.
-- **With ZIP:** download the ZIP again and replace the folder.
-- **The `markitdown` package:** click **Auf Updates prüfen** (Check for updates) in the
-  app. When a new version is installed, the app restarts by itself.
-
-The update check only covers the `markitdown` package. The GUI itself is updated with
-`git pull` or a new ZIP download.
-
 #### Troubleshooting (Linux)
 
 | Problem | Solution |
@@ -237,6 +226,31 @@ The update check only covers the `markitdown` package. The GUI itself is updated
 If none of this helps, open an issue on GitHub and include the text shown in the
 terminal.
 
+## Settings
+
+Click the **gear icon (⚙)** in the top right corner of the window. A drop-down menu opens.
+
+- **Colors** (German: *Farben*): choose one of five color schemes – Violet (default),
+  Blue, Green, Amber or Light. The window changes color immediately, no restart needed.
+  **Custom accent color …** lets you pick your own color for the progress bar, the
+  category labels and the hover effects. Choosing a color scheme again resets the
+  custom accent color.
+
+Your choice is saved in `~/.markitdown_gui_settings.json` (in your home folder) and is
+used the next time you start the app. To go back to the default colors, choose
+**Violet** or delete that file.
+
+## Updating
+
+- **The app itself:**
+  - **With git:** open a terminal in the program folder and run `git pull`.
+    On macOS, run `./app_aktualisieren.sh` afterwards so that `MarkItDown.app` uses the
+    new version.
+  - **With ZIP:** download the ZIP again and replace the folder.
+- **The `markitdown` package:** click **Check for updates** (German: *Auf Updates
+  prüfen*) below the main button. When a new version is installed, the app restarts by
+  itself.
+
 ## Development
 
 After changing `MarkItDown.py`, rebuild and re-sign the app:
@@ -250,7 +264,7 @@ and re-signs the app.
 
 ## Requirements
 
-- macOS or Windows with Python 3
+- macOS, Windows or Linux with Python 3 (on Linux with Tk support)
 - `markitdown[all]` (can be installed from within the interface)
 - Optional: `ffmpeg` for audio transcription
 
