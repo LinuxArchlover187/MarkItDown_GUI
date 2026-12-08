@@ -21,42 +21,105 @@ files to Markdown. It is a thin GUI wrapper around the Python package
 
 ## Usage
 
+This section is written for beginners. Follow the steps for your system.
+
+### Step 0: Get the program (all systems)
+
+You need the files of this repository. Choose one option:
+
+- **ZIP download (no tools needed):** on the GitHub page click **Code** → **Download ZIP**,
+  then extract the ZIP to a folder you can find again (for example your Desktop or
+  home folder). The folder is called `MarkItDown_GUI-main` after extracting.
+- **With git:** `git clone https://github.com/LinuxArchlover187/MarkItDown_GUI.git`
+
 ### macOS
 
-No code editor is required — only Python.
+Works on Apple Silicon and Intel Macs.
 
-1. Install **Python 3** from [python.org](https://www.python.org/downloads/macos/).
-2. Double-click **`MarkItDown.app`**.
-   - On the first launch macOS may block it ("unidentified developer", because the
-     app is only ad-hoc signed). Then right-click the app → **Open** → **Open**, or
-     allow it under System Settings → Privacy & Security → **Open Anyway**.
-   - The app launches with a python.org Python 3.13 on Apple Silicon. If it does not
-     open, use the script below instead.
+#### Step 1: Install Python 3
 
-Alternatively, run the script directly with any Python 3:
+1. Open <https://www.python.org/downloads/macos/> and download the **macOS installer**
+   (the `.pkg` file for the latest Python 3 release).
+2. Open the `.pkg` file and click through the installer.
+3. Check that the installation worked: open **Terminal** (press `⌘` + `Space`, type
+   `Terminal`, press Enter) and run:
+
+   ```sh
+   python3 --version
+   ```
+
+   You should see something like `Python 3.13.x`.
+
+#### Step 2: Start the app
+
+1. Open the folder from Step 0 and double-click **`MarkItDown.app`**.
+2. The first time, macOS may say the app is from an unidentified developer. This is
+   expected, because the app is only ad-hoc signed. Then:
+   - right-click (or Control-click) **`MarkItDown.app`** → **Open** → **Open**, or
+   - open **System Settings → Privacy & Security** and click **Open Anyway**.
+3. If the app asks whether to install `markitdown`, click **Yes**. This needs an internet
+   connection and can take a few minutes.
+
+If the app does not open at all, start it from Terminal instead. Go into the folder
+first (type `cd `, drag the folder into the Terminal window, press Enter), then run:
 
 ```sh
 python3 MarkItDown.py
 ```
 
+#### Step 3 (optional): Put the app in the Dock
+
+Drag **`MarkItDown.app`** onto the Dock. It then starts with a single click.
+
+#### Troubleshooting (macOS)
+
+| Problem | Solution |
+|---|---|
+| macOS asks to install "command line developer tools" | Choose **Install** and wait. This is only needed for the Terminal `python3` command, not for the app. |
+| The app closes immediately | Start it from Terminal with `python3 MarkItDown.py` and read the error message. |
+| `python3: command not found` | Install Python 3 from python.org (Step 1). |
+
 ### Windows
 
-No code editor is required — only Python.
+#### Step 1: Install Python 3
 
-1. Install **Python 3** from [python.org](https://www.python.org/downloads/windows/)
-   (enable "Add python.exe to PATH" during setup).
-2. Double-click **`MarkItDown.pyw`**. The `.pyw` extension launches the GUI with
-   `pythonw`, so it starts without a console window.
+1. Open <https://www.python.org/downloads/windows/> and download the **Windows installer (64-bit)**.
+2. Run the installer and **tick "Add python.exe to PATH"** at the bottom of the first page.
+   This step is important.
+3. Click **Install Now** and wait until it finishes.
 
-Alternatively, run `python MarkItDown.py` from a terminal.
+#### Step 2: Start the app
+
+1. Open the folder from Step 0 in the Explorer.
+2. Double-click **`MarkItDown.pyw`**. The window **MarkItDown GUI** opens without a black
+   console window.
+3. If the app asks whether to install `markitdown`, click **Yes**. This needs an internet
+   connection and can take a few minutes.
+
+Windows may show a blue **"Windows protected your PC"** warning the first time. Click
+**More info** → **Run anyway** if you trust this program.
+
+If the app does not open, start it from the Command Prompt instead: open the folder in the
+Explorer, click the address bar, type `cmd`, press Enter, then run:
+
+```bat
+python MarkItDown.py
+```
+
+#### Step 3 (optional): Create a desktop shortcut
+
+Right-click **`MarkItDown.pyw`** → **Show more options** (Windows 11: **Show more options**) →
+**Send to** → **Desktop (create shortcut)**.
+
+#### Troubleshooting (Windows)
+
+| Problem | Solution |
+|---|---|
+| `python` is not recognized as a command | Run the Python installer again and tick **Add python.exe to PATH**, or reinstall Python. |
+| Nothing happens when double-clicking | Install Python from python.org first (Step 1). Windows Store versions of Python can behave differently. |
+| `markitdown` installation fails | Check your internet connection and start the app again, or run `python -m pip install "markitdown[all]"` in the Command Prompt. |
 
 ### Linux
-
-> Linux support lives on the branch `feature/linux-port` and is not merged into `main` yet.
-> The steps below use that branch.
-
-This guide is written for beginners. You only need to type commands into a terminal
-and copy them exactly. Commands are shown in code blocks.
 
 #### Step 1: Open a terminal
 
@@ -95,16 +158,15 @@ Choose **one** of the two options.
 cd ~
 git clone https://github.com/LinuxArchlover187/MarkItDown_GUI.git
 cd MarkItDown_GUI
-git checkout feature/linux-port
 ```
 
 **Option B: without git (download a ZIP file)**
 
 ```sh
 cd ~
-curl -L -o MarkItDown_GUI.zip https://github.com/LinuxArchlover187/MarkItDown_GUI/archive/refs/heads/feature/linux-port.zip
+curl -L -o MarkItDown_GUI.zip https://github.com/LinuxArchlover187/MarkItDown_GUI/archive/refs/heads/main.zip
 unzip MarkItDown_GUI.zip
-mv MarkItDown_GUI-feature-linux-port MarkItDown_GUI
+mv MarkItDown_GUI-main MarkItDown_GUI
 cd MarkItDown_GUI
 ```
 
