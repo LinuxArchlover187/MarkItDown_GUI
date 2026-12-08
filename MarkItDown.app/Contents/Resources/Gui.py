@@ -124,20 +124,45 @@ def markitdown_installieren(upgrade=False):
     root.after(0, installation_fertig, ergebnis, upgrade)
 
 
+def neustart_nach_update():
+    """Startet eine neue Instanz der App und beendet die aktuelle.
+
+    Ein bereits importiertes Modul lässt sich im laufenden Prozess nicht
+    zuverlässig austauschen – darum wird die App nach dem Update neu gestartet.
+    """
+    skript = os.path.abspath(sys.argv[0])
+    # macOS-App: Gui.py liegt in MarkItDown.app/Contents/Resources/
+    bundle = os.path.dirname(os.path.dirname(os.path.dirname(skript)))
+    try:
+        if sys.platform == "darwin" and bundle.endswith(".app"):
+            # "open -n" startet das Bundle über den Launcher (mit arch -arm64).
+            subprocess.Popen(["open", "-n", bundle])
+        else:
+            kwargs = {}
+            if sys.platform == "win32":
+                # Neue Instanz unabhängig vom alten Prozess laufen lassen.
+                kwargs["creationflags"] = (subprocess.DETACHED_PROCESS
+                                           | subprocess.CREATE_NEW_PROCESS_GROUP)
+            subprocess.Popen([sys.executable, skript], **kwargs)
+    except OSError as fehler:
+        status_label.config(
+            text=f"✓ Update installiert – bitte das Programm manuell neu starten ({fehler})",
+            fg=ERROR)
+        return
+    root.destroy()  # beendet mainloop, die alte Instanz schließt sich
+
+
 def installation_fertig(ergebnis, upgrade=False):
     global MarkItDown, installation_laeuft
     installation_laeuft = False
     aktion = "Update" if upgrade else "Installation"
     if ergebnis.returncode == 0:
         if upgrade:
-            # Ein bereits importiertes Modul lässt sich im laufenden Prozess
-            # nicht zuverlässig austauschen – darum zum Neustart bitten.
-            status_label.config(text="✓ Update installiert – bitte das Programm neu starten",
+            # Nach dem Update automatisch neu starten; die Start-Prüfung meldet
+            # danach, ob die neue Version aktiv ist.
+            status_label.config(text="✓ Update installiert – Programm startet neu …",
                                 fg=SUCCESS)
-            messagebox.showinfo(
-                "Download abgeschlossen",
-                "Das Update wurde heruntergeladen und installiert.\n\n"
-                "Bitte starte das Programm neu.")
+            root.after(1500, neustart_nach_update)
             return
         importlib.invalidate_caches()
         try:
