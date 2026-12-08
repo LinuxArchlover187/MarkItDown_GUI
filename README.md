@@ -13,6 +13,10 @@ files to Markdown. It is a thin GUI wrapper around the Python package
 
 - Pick files via a dialog and convert them to Markdown (up to 20 per run)
 - Dark theme with a purple accent
+- Settings menu (gear icon, top right) → **Colors:** five color schemes (violet, blue,
+  green, amber, light) and a custom accent color; the choice is saved in
+  `~/.markitdown_gui_settings.json`
+- Progress bar during conversion, installation and update checks
 - Installs `markitdown[all]` on demand, directly from the interface
 - Checks for compatible updates of the `markitdown` package within the version range `>=0.1,<0.2`
   (the GUI itself is not updated by this check; update it via `git pull`)

@@ -74,7 +74,6 @@ TEXTE = {
         "liste_sonstiges": "EPUB · ZIP-Archive · Textdateien",
         "button": "Dateien auswählen & konvertieren",
         "update_link": "Auf Updates prüfen",
-        "bereit": "Bereit",
         "nicht_installiert": "markitdown ist nicht installiert – Klick auf den Button startet die Installation",
         "install_titel": "MarkItDown fehlt",
         "install_frage": "Das Python-Paket „markitdown“ ist auf diesem Computer nicht installiert.\n\n"
@@ -133,6 +132,14 @@ TEXTE = {
         "speichern_als": "Markdown speichern als",
         "abgebrochen": "Speichern abgebrochen",
         "zielordner": "Zielordner für die Markdown-Dateien",
+        "menue_farben": "Farben",
+        "thema_violett": "Violett (Standard)",
+        "thema_blau": "Blau",
+        "thema_gruen": "Grün",
+        "thema_bernstein": "Bernstein",
+        "thema_hell": "Hell",
+        "eigene_akzent": "Eigene Akzentfarbe …",
+        "akzent_titel": "Akzentfarbe wählen",
     },
     "en": {
         "tk_linux": "MarkItDown GUI needs tkinter. Install it depending on your distribution:\n"
@@ -153,7 +160,6 @@ TEXTE = {
         "liste_sonstiges": "EPUB · ZIP archives · Text files",
         "button": "Select files & convert",
         "update_link": "Check for updates",
-        "bereit": "Ready",
         "nicht_installiert": "markitdown is not installed – click the button to start the installation",
         "install_titel": "MarkItDown missing",
         "install_frage": "The Python package “markitdown” is not installed on this computer.\n\n"
@@ -212,6 +218,14 @@ TEXTE = {
         "speichern_als": "Save Markdown as",
         "abgebrochen": "Save cancelled",
         "zielordner": "Target folder for the Markdown files",
+        "menue_farben": "Colors",
+        "thema_violett": "Violet (default)",
+        "thema_blau": "Blue",
+        "thema_gruen": "Green",
+        "thema_bernstein": "Amber",
+        "thema_hell": "Light",
+        "eigene_akzent": "Custom accent color …",
+        "akzent_titel": "Choose accent color",
     },
 }
 
@@ -225,7 +239,7 @@ def t(schluessel, **werte):
 # tkinter fehlt auf manchen Linux-Systemen (eigenes Paket) – dann freundlich beenden.
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox
+    from tkinter import colorchooser, filedialog, messagebox
 except ImportError:
     if sys.platform.startswith("linux"):
         print(t("tk_linux"), file=sys.stderr)
@@ -246,17 +260,90 @@ try:
 except ImportError:
     SpecifierSet = Version = InvalidVersion = None
 
-# Farbschema (dunkles Theme mit Violett-Akzent)
-BG = "#1e1e2e"
-CARD = "#2a2a3e"
-ACCENT = "#7c6ff0"
-ACCENT_HOVER = "#9487ff"
-TEXT = "#e6e6f0"
-SUBTEXT = "#9a9ab2"
-SUCCESS = "#4caf82"
-ERROR = "#e06c75"
-BUTTON_BG = "#2a2a3e"        # Hauptbutton: dunkel, passend zum Hintergrund (wie CARD)
-BUTTON_HOVER = "#353550"     # Hauptbutton beim Überfahren
+# Farbschemata, wählbar unter Einstellungen → Farben. Der Hauptbutton ist jeweils
+# so dunkel bzw. hell wie die Karte, damit er zum Hintergrund passt.
+THEMEN = {
+    "violett": {"BG": "#1e1e2e", "CARD": "#2a2a3e", "ACCENT": "#7c6ff0",
+                "ACCENT_HOVER": "#9487ff", "TEXT": "#e6e6f0", "SUBTEXT": "#9a9ab2",
+                "SUCCESS": "#4caf82", "ERROR": "#e06c75", "BUTTON_BG": "#2a2a3e",
+                "BUTTON_HOVER": "#353550", "BUTTON_FG": "#ffffff"},
+    "blau": {"BG": "#1a2130", "CARD": "#243047", "ACCENT": "#4a8cf0",
+             "ACCENT_HOVER": "#74a8ff", "TEXT": "#e4eaf5", "SUBTEXT": "#93a1b8",
+             "SUCCESS": "#4caf82", "ERROR": "#e06c75", "BUTTON_BG": "#243047",
+             "BUTTON_HOVER": "#2e3d5a", "BUTTON_FG": "#ffffff"},
+    "gruen": {"BG": "#1a2420", "CARD": "#23322c", "ACCENT": "#3bb08f",
+              "ACCENT_HOVER": "#5fcfae", "TEXT": "#e3efe9", "SUBTEXT": "#90a89d",
+              "SUCCESS": "#6fd08c", "ERROR": "#e06c75", "BUTTON_BG": "#23322c",
+              "BUTTON_HOVER": "#2d4038", "BUTTON_FG": "#ffffff"},
+    "bernstein": {"BG": "#241f1a", "CARD": "#322a22", "ACCENT": "#e0913a",
+                  "ACCENT_HOVER": "#f2ab5e", "TEXT": "#f0e8de", "SUBTEXT": "#ad9f8e",
+                  "SUCCESS": "#4caf82", "ERROR": "#e06c75", "BUTTON_BG": "#322a22",
+                  "BUTTON_HOVER": "#40352b", "BUTTON_FG": "#ffffff"},
+    "hell": {"BG": "#f3f3f7", "CARD": "#ffffff", "ACCENT": "#6a5be0",
+             "ACCENT_HOVER": "#4f40c4", "TEXT": "#1f1f2b", "SUBTEXT": "#6b6b80",
+             "SUCCESS": "#2e8b5f", "ERROR": "#c0392b", "BUTTON_BG": "#e4e4ee",
+             "BUTTON_HOVER": "#d6d6e6", "BUTTON_FG": "#1f1f2b"},
+}
+STANDARD_THEMA = "violett"
+
+# Gespeicherte Einstellungen (Farbschema, eigene Akzentfarbe).
+EINSTELLUNGEN_DATEI = os.path.join(os.path.expanduser("~"), ".markitdown_gui_settings.json")
+
+
+def einstellungen_laden():
+    try:
+        with open(EINSTELLUNGEN_DATEI, encoding="utf-8") as f:
+            daten = json.load(f)
+        return daten if isinstance(daten, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def einstellungen_speichern():
+    try:
+        with open(EINSTELLUNGEN_DATEI, "w", encoding="utf-8") as f:
+            json.dump(einstellungen, f, indent=2)
+    except OSError:
+        pass
+
+
+def _ist_farbe(wert):
+    return isinstance(wert, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", wert) is not None
+
+
+def _mischen(farbe, ziel, anteil):
+    """Mischt zwei #rrggbb-Farben (anteil 0.0 = farbe, 1.0 = ziel)."""
+    a = [int(farbe[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(ziel[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * anteil):02x}" for x, y in zip(a, b))
+
+
+def palette_berechnen(thema, akzent=None):
+    """Farben eines Themas, optional mit eigener Akzentfarbe."""
+    palette = dict(THEMEN.get(thema, THEMEN[STANDARD_THEMA]))
+    if _ist_farbe(akzent):
+        hell = sum(int(palette["BG"][i:i + 2], 16) for i in (1, 3, 5)) > 3 * 128
+        palette["ACCENT"] = akzent.lower()
+        # Hover-Farbe: auf dunklem Hintergrund heller, auf hellem dunkler.
+        palette["ACCENT_HOVER"] = _mischen(akzent, "#000000" if hell else "#ffffff", 0.25)
+    return palette
+
+
+def farben_setzen(palette):
+    """Setzt die aktiven Farben. Sie werden erst beim Gebrauch gelesen, daher wirkt
+    ein Themenwechsel auch auf spätere Statusmeldungen und Hover-Effekte."""
+    global BG, CARD, ACCENT, ACCENT_HOVER, TEXT, SUBTEXT, SUCCESS, ERROR
+    global BUTTON_BG, BUTTON_HOVER, BUTTON_FG, AKTIVE_PALETTE
+    AKTIVE_PALETTE = dict(palette)
+    BG, CARD, ACCENT, ACCENT_HOVER = (palette[k] for k in ("BG", "CARD", "ACCENT", "ACCENT_HOVER"))
+    TEXT, SUBTEXT, SUCCESS, ERROR = (palette[k] for k in ("TEXT", "SUBTEXT", "SUCCESS", "ERROR"))
+    BUTTON_BG, BUTTON_HOVER, BUTTON_FG = (palette[k] for k in ("BUTTON_BG", "BUTTON_HOVER", "BUTTON_FG"))
+
+
+einstellungen = einstellungen_laden()
+if einstellungen.get("thema") not in THEMEN:
+    einstellungen["thema"] = STANDARD_THEMA
+farben_setzen(palette_berechnen(einstellungen["thema"], einstellungen.get("akzent")))
 
 # Schriftart: native Systemschrift je Plattform (Windows: Segoe UI, sonst Helvetica).
 FONT = "Segoe UI" if sys.platform == "win32" else "Helvetica"
@@ -398,6 +485,7 @@ def venv_installieren(upgrade=False):
 def venv_fertig(ergebnis, upgrade=False):
     """Nach Installation in der eigenen Umgebung: mit deren Python neu starten."""
     global installation_laeuft
+    ladebalken_stopp()
     if ergebnis.returncode != 0:
         installation_fertig(ergebnis, upgrade)  # zeigt den Fehler an
         installation_laeuft = False
@@ -432,6 +520,7 @@ def neustart_nach_update(python=None):
 def installation_fertig(ergebnis, upgrade=False):
     global MarkItDown, installation_laeuft
     installation_laeuft = False
+    ladebalken_stopp()
     aktion = t("wort_update") if upgrade else t("wort_installation")
     if ergebnis.returncode == 0:
         if upgrade:
@@ -467,6 +556,7 @@ def installation_anbieten():
         return
     installation_laeuft = True
     status_label.config(text=t("installiere"), fg=SUBTEXT)
+    ladebalken_puls_starten()
     threading.Thread(target=markitdown_installieren, daemon=True).start()
 
 
@@ -480,6 +570,7 @@ def auf_updates_pruefen(event=None):
         return
     installation_laeuft = True  # blockiert Doppelklicks während der Prüfung
     status_label.config(text=t("suche_updates"), fg=SUBTEXT)
+    ladebalken_puls_starten()
     threading.Thread(target=version_pruefen_worker, daemon=True).start()
 
 
@@ -492,6 +583,7 @@ def version_pruefung_fertig(neueste):
     """Schritt 2: Ergebnis der Prüfung auswerten und ggf. das Update anbieten."""
     global installation_laeuft
     installation_laeuft = False
+    ladebalken_stopp()
     aktuell = installierte_version()
 
     if neueste is None:
@@ -523,6 +615,7 @@ def update_starten(ziel):
     update_geplant_merken(installierte_version(), ziel)
     installation_laeuft = True
     status_label.config(text=t("update_installiert"), fg=SUBTEXT)
+    ladebalken_puls_starten()
     threading.Thread(target=markitdown_installieren, kwargs={"upgrade": True},
                      daemon=True).start()
 
@@ -613,12 +706,15 @@ def konvertieren_worker(pfade, ziel_datei=None, ziel_ordner=None):
 
 def fortschritt_anzeigen(nummer, gesamt, name):
     datei_label.config(text=f"📄  {name}", fg=TEXT)
+    ladebalken_setzen((nummer - 1) / gesamt)
     status_label.config(text=t("konvertiere", nummer=nummer, gesamt=gesamt), fg=SUBTEXT)
 
 
 def konvertierung_fertig(gesamt, fehler):
     global konvertierung_laeuft
     konvertierung_laeuft = False
+    ladebalken_setzen(1.0)
+    root.after(1500, ladebalken_setzen, 0)
     ok = gesamt - len(fehler)
     if not fehler:
         status_label.config(text=t("konvertiert_ok", ok=ok, gesamt=gesamt), fg=SUCCESS)
@@ -667,6 +763,7 @@ def datei_waehlen(event=None):
         argumente = {"ziel_ordner": ordner}
 
     konvertierung_laeuft = True
+    ladebalken_setzen(0)
     threading.Thread(target=konvertieren_worker, args=(list(pfade),),
                      kwargs=argumente, daemon=True).start()
 
@@ -687,10 +784,54 @@ root.configure(bg=BG)
 root.resizable(False, False)
 
 # Kopfbereich
-tk.Label(root, text="MarkItDown GUI", font=(FONT, 26, "bold"),
-         bg=BG, fg=TEXT).pack(pady=(28, 2))
-tk.Label(root, text=t("untertitel"),
-         font=(FONT, 13), bg=BG, fg=SUBTEXT).pack()
+titel_label = tk.Label(root, text="MarkItDown GUI", font=(FONT, 26, "bold"),
+                       bg=BG, fg=TEXT)
+titel_label.pack(pady=(28, 2))
+untertitel_label = tk.Label(root, text=t("untertitel"),
+                            font=(FONT, 13), bg=BG, fg=SUBTEXT)
+untertitel_label.pack()
+
+# Ladebalken über der Datei-Karte: zeigt bei der Konvertierung den Fortschritt,
+# bei Installation/Prüfung einen laufenden Puls (unbekannte Dauer).
+LADE_BREITE = 416   # Breite der Datei-Karte (480 - 2 × 32 Rand)
+LADE_HOEHE = 6
+ladebalken = tk.Canvas(root, width=LADE_BREITE, height=LADE_HOEHE, bg=BG,
+                       highlightthickness=0, bd=0)
+ladebalken.pack(pady=(20, 0))
+ladebalken_spur = ladebalken.create_rectangle(0, 0, LADE_BREITE, LADE_HOEHE, fill=CARD, outline="")
+ladebalken_fuellung = ladebalken.create_rectangle(0, 0, 0, LADE_HOEHE, fill=ACCENT, outline="")
+ladebalken_puls_id = None
+
+
+def ladebalken_stopp():
+    """Stoppt einen laufenden Puls und leert den Balken."""
+    global ladebalken_puls_id
+    if ladebalken_puls_id is not None:
+        root.after_cancel(ladebalken_puls_id)
+        ladebalken_puls_id = None
+    ladebalken.coords(ladebalken_fuellung, 0, 0, 0, LADE_HOEHE)
+
+
+def ladebalken_setzen(anteil):
+    """Füllt den Balken zu einem Anteil von 0.0 bis 1.0 (beendet einen Puls)."""
+    ladebalken_stopp()
+    anteil = max(0.0, min(1.0, anteil))
+    ladebalken.coords(ladebalken_fuellung, 0, 0, LADE_BREITE * anteil, LADE_HOEHE)
+
+
+def ladebalken_pulsieren(schritt=0):
+    """Ein Segment wandert von links nach rechts, bis der Balken gestoppt wird."""
+    global ladebalken_puls_id
+    segment = 120
+    x = (schritt * 6) % (LADE_BREITE + segment) - segment
+    ladebalken.coords(ladebalken_fuellung, x, 0, x + segment, LADE_HOEHE)
+    ladebalken_puls_id = root.after(30, ladebalken_pulsieren, schritt + 1)
+
+
+def ladebalken_puls_starten():
+    ladebalken_stopp()
+    ladebalken_pulsieren(0)
+
 
 # Datei-Karte
 card = tk.Frame(root, bg=CARD)
@@ -709,17 +850,20 @@ formate = [
 ]
 format_frame = tk.Frame(card, bg=CARD)
 format_frame.pack(pady=(0, 4))
+kategorie_labels, liste_labels = [], []
 for zeile, (kategorie, liste) in enumerate(formate):
-    tk.Label(format_frame, text=kategorie, font=(FONT, 11, "bold"),
-             bg=CARD, fg=ACCENT_HOVER, anchor="e", width=11).grid(
-        row=zeile, column=0, sticky="e", padx=(0, 8), pady=1)
-    tk.Label(format_frame, text=liste, font=(FONT, 11),
-             bg=CARD, fg=SUBTEXT, anchor="w").grid(
-        row=zeile, column=1, sticky="w", pady=1)
+    k_label = tk.Label(format_frame, text=kategorie, font=(FONT, 11, "bold"),
+                       bg=CARD, fg=ACCENT_HOVER, anchor="e", width=11)
+    k_label.grid(row=zeile, column=0, sticky="e", padx=(0, 8), pady=1)
+    l_label = tk.Label(format_frame, text=liste, font=(FONT, 11),
+                       bg=CARD, fg=SUBTEXT, anchor="w")
+    l_label.grid(row=zeile, column=1, sticky="w", pady=1)
+    kategorie_labels.append(k_label)
+    liste_labels.append(l_label)
 
 # Button (Label statt tk.Button, damit die Farbe auch auf macOS sichtbar ist)
 btn = tk.Label(root, text=t("button"),
-               font=(FONT, 14, "bold"), bg=BUTTON_BG, fg="white",
+               font=(FONT, 14, "bold"), bg=BUTTON_BG, fg=BUTTON_FG,
                padx=24, pady=12)
 btn.pack(pady=24)
 try:
@@ -743,12 +887,112 @@ update_link.bind("<Enter>", lambda e: update_link.config(fg=ACCENT_HOVER))
 update_link.bind("<Leave>", lambda e: update_link.config(fg=SUBTEXT))
 
 # Statuszeile
-status_label = tk.Label(root, text=t("bereit"), font=(FONT, 12),
+status_label = tk.Label(root, text="", font=(FONT, 12),
                         bg=BG, fg=SUBTEXT, wraplength=420)
 status_label.pack(side="bottom", pady=(12, 16))
 
 if MarkItDown is None:
     status_label.config(text=t("nicht_installiert"), fg=ERROR)
+
+# ---------------------------------------------------------------------------
+# Einstellungen: Zahnrad oben rechts öffnet ein Dropdown-Menü
+# ---------------------------------------------------------------------------
+
+einstellungen_menue = tk.Menu(root, tearoff=0)
+farben_menue = tk.Menu(einstellungen_menue, tearoff=0)
+thema_var = tk.StringVar(value=einstellungen["thema"])
+
+
+def thema_waehlen(name):
+    """Wechselt das Farbschema (eine eigene Akzentfarbe wird zurückgesetzt)."""
+    alt = AKTIVE_PALETTE
+    einstellungen["thema"] = name
+    einstellungen.pop("akzent", None)
+    einstellungen_speichern()
+    thema_var.set(name)
+    farben_setzen(palette_berechnen(name))
+    farben_anwenden(alt)
+
+
+def akzent_waehlen():
+    """Eigene Akzentfarbe (Ladebalken, Kategorien, Hover) zum aktuellen Schema."""
+    rgb, _ = colorchooser.askcolor(color=ACCENT, title=t("akzent_titel"), parent=root)
+    if not rgb:
+        return
+    farbe = "#" + "".join(f"{int(kanal):02x}" for kanal in rgb[:3])
+    alt = AKTIVE_PALETTE
+    einstellungen["akzent"] = farbe
+    einstellungen_speichern()
+    farben_setzen(palette_berechnen(einstellungen["thema"], farbe))
+    farben_anwenden(alt)
+
+
+for thema_name in THEMEN:
+    farben_menue.add_radiobutton(label=t("thema_" + thema_name), value=thema_name,
+                                 variable=thema_var,
+                                 command=lambda n=thema_name: thema_waehlen(n))
+farben_menue.add_separator()
+farben_menue.add_command(label=t("eigene_akzent"), command=akzent_waehlen)
+
+einstellungen_menue.add_cascade(label=t("menue_farben"), menu=farben_menue)
+
+zahnrad = tk.Label(root, text="⚙", font=(FONT, 20), bg=BG, fg=SUBTEXT)
+zahnrad.place(relx=1.0, x=-14, y=10, anchor="ne")
+try:
+    zahnrad.config(cursor="pointinghand")  # macOS
+except tk.TclError:
+    zahnrad.config(cursor="hand2")  # Windows / Linux
+
+
+def einstellungen_oeffnen(event=None):
+    """Öffnet das Menü rechtsbündig direkt unter dem Zahnrad."""
+    einstellungen_menue.update_idletasks()
+    x = zahnrad.winfo_rootx() + zahnrad.winfo_width() - einstellungen_menue.winfo_reqwidth()
+    y = zahnrad.winfo_rooty() + zahnrad.winfo_height()
+    try:
+        einstellungen_menue.tk_popup(max(x, root.winfo_rootx()), y)
+    finally:
+        einstellungen_menue.grab_release()
+
+
+zahnrad.bind("<Button-1>", einstellungen_oeffnen)
+zahnrad.bind("<Enter>", lambda e: zahnrad.config(fg=ACCENT_HOVER))
+zahnrad.bind("<Leave>", lambda e: zahnrad.config(fg=SUBTEXT))
+
+
+def farben_anwenden(alt):
+    """Färbt alle Elemente mit den aktiven Farben neu (alt: vorherige Palette)."""
+    def umrechnen(farbe):
+        # Statusfarben (Erfolg, Fehler, …) der alten Palette auf die neue abbilden.
+        for name in ("SUCCESS", "ERROR", "TEXT", "SUBTEXT"):
+            if str(farbe).lower() == alt[name].lower():
+                return AKTIVE_PALETTE[name]
+        return farbe
+
+    root.configure(bg=BG)
+    for label in (titel_label, untertitel_label, update_link, zahnrad):
+        label.config(bg=BG, fg=umrechnen(label.cget("fg")))
+    titel_label.config(fg=TEXT)
+    status_label.config(bg=BG, fg=umrechnen(status_label.cget("fg")))
+    ladebalken.config(bg=BG)
+    ladebalken.itemconfig(ladebalken_spur, fill=CARD)
+    ladebalken.itemconfig(ladebalken_fuellung, fill=ACCENT)
+    card.config(bg=CARD)
+    format_frame.config(bg=CARD)
+    datei_label.config(bg=CARD, fg=umrechnen(datei_label.cget("fg")))
+    for label in kategorie_labels:
+        label.config(bg=CARD, fg=ACCENT_HOVER)
+    for label in liste_labels:
+        label.config(bg=CARD, fg=SUBTEXT)
+    btn.config(bg=BUTTON_BG, fg=BUTTON_FG)
+    # Menüfarben (macOS zeichnet Menüs nativ und ignoriert sie)
+    for menue in (einstellungen_menue, farben_menue):
+        menue.config(bg=CARD, fg=TEXT, activebackground=ACCENT,
+                     activeforeground="#ffffff", selectcolor=ACCENT,
+                     disabledforeground=SUBTEXT)
+
+
+farben_anwenden(AKTIVE_PALETTE)
 
 # Fenstergröße an den tatsächlichen Inhalt anpassen, statt sie fest zu verdrahten.
 # Unter Windows rendern die Schriften größer; mit fester Höhe würden der
