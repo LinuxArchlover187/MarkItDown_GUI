@@ -3,12 +3,22 @@ import json
 import locale
 import os
 import re
+import shutil
 import ssl
 import subprocess
 import sys
 import threading
 import urllib.request
+import webbrowser
 from importlib.metadata import PackageNotFoundError, version as paket_version
+
+# Version dieser App. Bei jeder Veröffentlichung erhöhen: Die App vergleicht sie
+# mit der Version in MarkItDown.py auf GitHub (Einstellungen → App-Version prüfen).
+APP_VERSION = "1.0.0"
+APP_QUELLE_URL = ("https://raw.githubusercontent.com/LinuxArchlover187/"
+                  "MarkItDown_GUI/main/MarkItDown.py")
+PYTHON_RELEASES_URL = ("https://www.python.org/api/v2/downloads/release/"
+                       "?is_published=true&pre_release=false")
 
 
 def _ist_deutsch(kennung):
@@ -132,6 +142,7 @@ TEXTE = {
         "speichern_als": "Markdown speichern als",
         "abgebrochen": "Speichern abgebrochen",
         "zielordner": "Zielordner für die Markdown-Dateien",
+        "menue_info": "MarkItDown GUI {app}  ·  Python {py}",
         "menue_farben": "Farben",
         "thema_violett": "Violett (Standard)",
         "thema_blau": "Blau",
@@ -140,6 +151,44 @@ TEXTE = {
         "thema_hell": "Hell",
         "eigene_akzent": "Eigene Akzentfarbe …",
         "akzent_titel": "Akzentfarbe wählen",
+        "menue_python": "Python-Version prüfen & aktualisieren …",
+        "menue_app": "App-Version prüfen & aktualisieren …",
+        "python_suche": "Suche nach Python-Versionen …",
+        "python_fehler_titel": "Python-Prüfung fehlgeschlagen",
+        "python_fehler_msg": "Die neueste Python-Version konnte nicht ermittelt werden (Internet?).\n\n"
+                             "Installiert: Python {aktuell}",
+        "python_aktuell_titel": "Python ist aktuell",
+        "python_aktuell_msg": "Python {aktuell} ist die neueste Version.",
+        "python_aktuell_status": "✓ Python {aktuell} ist aktuell",
+        "python_update_titel": "Python-Update verfügbar",
+        "python_update_status": "Python-Update verfügbar: {neu}",
+        "python_patch_msg": "Für deine Python-Reihe {reihe} gibt es ein Update:\n\n"
+                            "Installiert: {aktuell}\nVerfügbar: {neu}\n"
+                            "(neueste Python-Version insgesamt: {neueste})\n\n"
+                            "Das Update ersetzt die vorhandene Version, markitdown bleibt installiert.\n\n"
+                            "Download-Seite öffnen?",
+        "python_reihe_msg": "Eine neuere Python-Version ist verfügbar:\n\n"
+                            "Installiert: {aktuell}\nNeueste: {neu}\n\n"
+                            "Nach der Installation das Programm neu starten – es bietet dann an, "
+                            "markitdown für die neue Python-Version einmal neu zu installieren.\n\n"
+                            "Download-Seite öffnen?",
+        "python_extern_msg": "Installiert: {aktuell}\nVerfügbar: {neu}\n\n"
+                             "Diese Python-Installation wird über {werkzeug} aktualisiert:\n\n{befehl}",
+        "werkzeug_linux": "die Paketverwaltung deiner Distribution",
+        "python_abgebrochen": "Python-Update abgebrochen",
+        "app_suche": "Suche nach App-Updates …",
+        "app_fehler_titel": "App-Prüfung fehlgeschlagen",
+        "app_fehler_msg": "Die neueste App-Version konnte nicht ermittelt werden (Internet?).\n\n"
+                          "Installiert: MarkItDown GUI {aktuell}",
+        "app_aktuell_titel": "App ist aktuell",
+        "app_aktuell_msg": "MarkItDown GUI {aktuell} ist die neueste Version.",
+        "app_aktuell_status": "✓ MarkItDown GUI {aktuell} ist aktuell",
+        "app_verfuegbar_titel": "App-Update verfügbar",
+        "app_verfuegbar_msg": "Neue Version von MarkItDown GUI: {neu}\nInstalliert: {aktuell}\n\n"
+                              "Jetzt aktualisieren? Das Programm startet danach neu.",
+        "app_aktualisiere": "Aktualisiere MarkItDown GUI …",
+        "app_fertig": "✓ App auf Version {neu} aktualisiert – Programm startet neu …",
+        "app_abgebrochen": "App-Update abgebrochen",
     },
     "en": {
         "tk_linux": "MarkItDown GUI needs tkinter. Install it depending on your distribution:\n"
@@ -218,6 +267,7 @@ TEXTE = {
         "speichern_als": "Save Markdown as",
         "abgebrochen": "Save cancelled",
         "zielordner": "Target folder for the Markdown files",
+        "menue_info": "MarkItDown GUI {app}  ·  Python {py}",
         "menue_farben": "Colors",
         "thema_violett": "Violet (default)",
         "thema_blau": "Blue",
@@ -226,6 +276,44 @@ TEXTE = {
         "thema_hell": "Light",
         "eigene_akzent": "Custom accent color …",
         "akzent_titel": "Choose accent color",
+        "menue_python": "Check & update Python version …",
+        "menue_app": "Check & update app version …",
+        "python_suche": "Searching for Python versions …",
+        "python_fehler_titel": "Python check failed",
+        "python_fehler_msg": "The latest Python version could not be determined (internet?).\n\n"
+                             "Installed: Python {aktuell}",
+        "python_aktuell_titel": "Python is up to date",
+        "python_aktuell_msg": "Python {aktuell} is the latest version.",
+        "python_aktuell_status": "✓ Python {aktuell} is up to date",
+        "python_update_titel": "Python update available",
+        "python_update_status": "Python update available: {neu}",
+        "python_patch_msg": "There is an update for your Python series {reihe}:\n\n"
+                            "Installed: {aktuell}\nAvailable: {neu}\n"
+                            "(latest Python version overall: {neueste})\n\n"
+                            "The update replaces the existing version, markitdown stays installed.\n\n"
+                            "Open the download page?",
+        "python_reihe_msg": "A newer Python version is available:\n\n"
+                            "Installed: {aktuell}\nLatest: {neu}\n\n"
+                            "After installing it, restart the program – it will then offer to "
+                            "reinstall markitdown once for the new Python version.\n\n"
+                            "Open the download page?",
+        "python_extern_msg": "Installed: {aktuell}\nAvailable: {neu}\n\n"
+                             "This Python installation is updated via {werkzeug}:\n\n{befehl}",
+        "werkzeug_linux": "your distribution's package manager",
+        "python_abgebrochen": "Python update cancelled",
+        "app_suche": "Searching for app updates …",
+        "app_fehler_titel": "App check failed",
+        "app_fehler_msg": "The latest app version could not be determined (internet?).\n\n"
+                          "Installed: MarkItDown GUI {aktuell}",
+        "app_aktuell_titel": "App is up to date",
+        "app_aktuell_msg": "MarkItDown GUI {aktuell} is the latest version.",
+        "app_aktuell_status": "✓ MarkItDown GUI {aktuell} is up to date",
+        "app_verfuegbar_titel": "App update available",
+        "app_verfuegbar_msg": "New version of MarkItDown GUI: {neu}\nInstalled: {aktuell}\n\n"
+                              "Update now? The program restarts afterwards.",
+        "app_aktualisiere": "Updating MarkItDown GUI …",
+        "app_fertig": "✓ App updated to version {neu} – program is restarting …",
+        "app_abgebrochen": "App update cancelled",
     },
 }
 
@@ -414,21 +502,31 @@ def _neueste_aus_liste(versionen):
     return str(beste) if beste is not None else None
 
 
+def url_lesen(url, timeout=15):
+    """Lädt eine URL als Bytes. Nutzt certifi-Zertifikate, falls vorhanden, weil
+    das python.org-Python sonst Zertifikatsfehler wirft."""
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        ctx = ssl.create_default_context()
+    anfrage = urllib.request.Request(url, headers={"User-Agent": "MarkItDown-GUI"})
+    with urllib.request.urlopen(anfrage, timeout=timeout, context=ctx) as antwort:
+        return antwort.read()
+
+
+def versions_tupel(text):
+    """'3.13.1' → (3, 13, 1) für einfache Versionsvergleiche."""
+    return tuple(int(teil) for teil in re.findall(r"\d+", str(text)))
+
+
 def neueste_kompatible_version():
     """Neueste in der Spanne erlaubte Version von PyPI – oder None bei Fehler.
 
-    Zuerst die PyPI-JSON-API (mit certifi-Zertifikaten, falls vorhanden, weil
-    das python.org-Python sonst Zertifikatsfehler wirft), sonst „pip index“.
+    Zuerst die PyPI-JSON-API, sonst „pip index“.
     """
     try:
-        try:
-            import certifi
-            ctx = ssl.create_default_context(cafile=certifi.where())
-        except Exception:
-            ctx = ssl.create_default_context()
-        with urllib.request.urlopen(
-                "https://pypi.org/pypi/markitdown/json", timeout=10, context=ctx) as antwort:
-            daten = json.load(antwort)
+        daten = json.loads(url_lesen("https://pypi.org/pypi/markitdown/json", timeout=10))
         treffer = _neueste_aus_liste(daten.get("releases", {}).keys())
         if treffer:
             return treffer
@@ -667,6 +765,245 @@ def update_ergebnis_pruefen():
         status_label.config(
             text=t("keine_neuere", aktuell=aktuell or t("unbekannt")),
             fg=SUBTEXT)
+
+
+# ---------------------------------------------------------------------------
+# Einstellungen → Python-Version prüfen & aktualisieren
+# ---------------------------------------------------------------------------
+
+def _versions_text(tupel):
+    return ".".join(str(teil) for teil in tupel)
+
+
+def _hintergrund_aufgabe(status_text, worker, *argumente):
+    """Startet eine Prüfung im Hintergrund (mit Puls und Doppelklick-Sperre)."""
+    global installation_laeuft
+    if installation_laeuft or konvertierung_laeuft:
+        return
+    installation_laeuft = True
+    status_label.config(text=status_text, fg=SUBTEXT)
+    ladebalken_puls_starten()
+    threading.Thread(target=worker, args=argumente, daemon=True).start()
+
+
+def _hintergrund_fertig():
+    global installation_laeuft
+    installation_laeuft = False
+    ladebalken_stopp()
+
+
+def python_versionen():
+    """{(3, 13, 1): 'python-3131', …} aller veröffentlichten Python-3-Versionen – oder None."""
+    try:
+        daten = json.loads(url_lesen(PYTHON_RELEASES_URL))
+    except Exception:
+        return None
+    versionen = {}
+    for eintrag in daten:
+        treffer = re.fullmatch(r"Python (3)\.(\d+)\.(\d+)", str(eintrag.get("name", "")))
+        if treffer and not eintrag.get("pre_release"):
+            versionen[tuple(int(x) for x in treffer.groups())] = eintrag.get("slug")
+    return versionen or None
+
+
+def python_verwaltung():
+    """(Werkzeug, Befehl), wenn dieses Python von einer Paketverwaltung stammt – sonst None."""
+    if sys.platform.startswith("linux"):
+        return (t("werkzeug_linux"),
+                "Debian/Ubuntu: sudo apt update && sudo apt upgrade python3\n"
+                "Fedora:        sudo dnf upgrade python3\n"
+                "Arch:          sudo pacman -Syu")
+    pfad = os.path.realpath(getattr(sys, "_base_executable", None) or sys.executable)
+    if sys.platform == "darwin" and ("/Cellar/" in pfad or pfad.startswith("/opt/homebrew/")):
+        return ("Homebrew", "brew upgrade python")
+    return None
+
+
+def python_pruefen():
+    _hintergrund_aufgabe(t("python_suche"), python_pruefen_worker)
+
+
+def python_pruefen_worker():
+    versionen = python_versionen()
+    root.after(0, python_pruefung_fertig, versionen)
+
+
+def python_pruefung_fertig(versionen):
+    _hintergrund_fertig()
+    aktuell = tuple(sys.version_info[:3])
+    aktuell_text = _versions_text(aktuell)
+
+    if not versionen:
+        status_label.config(text=t("pruefung_abgebrochen"), fg=ERROR)
+        messagebox.showwarning(t("python_fehler_titel"),
+                               t("python_fehler_msg", aktuell=aktuell_text))
+        return
+
+    neueste = max(versionen)
+    reihe = [v for v in versionen if v[:2] == aktuell[:2]]
+    patch = max(reihe) if reihe else None
+
+    # Bevorzugt das Update innerhalb der eigenen Reihe (z. B. 3.13.1 → 3.13.9):
+    # es ersetzt die Installation, markitdown bleibt erhalten.
+    if patch and patch > aktuell:
+        ziel = patch
+        frage = t("python_patch_msg", reihe=_versions_text(aktuell[:2]), aktuell=aktuell_text,
+                  neu=_versions_text(patch), neueste=_versions_text(neueste))
+    elif neueste > aktuell:
+        ziel = neueste
+        frage = t("python_reihe_msg", aktuell=aktuell_text, neu=_versions_text(neueste))
+    else:
+        status_label.config(text=t("python_aktuell_status", aktuell=aktuell_text), fg=SUCCESS)
+        messagebox.showinfo(t("python_aktuell_titel"), t("python_aktuell_msg", aktuell=aktuell_text))
+        return
+
+    status_label.config(text=t("python_update_status", neu=_versions_text(ziel)), fg=SUBTEXT)
+    verwaltung = python_verwaltung()
+    if verwaltung:
+        werkzeug, befehl = verwaltung
+        messagebox.showinfo(t("python_update_titel"),
+                            t("python_extern_msg", aktuell=aktuell_text,
+                              neu=_versions_text(ziel), werkzeug=werkzeug, befehl=befehl))
+        return
+    if messagebox.askyesno(t("python_update_titel"), frage):
+        slug = versionen[ziel] or "python-" + "".join(str(x) for x in ziel)
+        webbrowser.open(f"https://www.python.org/downloads/release/{slug}/")
+    else:
+        status_label.config(text=t("python_abgebrochen"), fg=SUBTEXT)
+
+
+# ---------------------------------------------------------------------------
+# Einstellungen → App-Version prüfen & aktualisieren
+# ---------------------------------------------------------------------------
+
+def app_pruefen():
+    _hintergrund_aufgabe(t("app_suche"), app_pruefen_worker)
+
+
+def app_pruefen_worker():
+    """Lädt MarkItDown.py von GitHub und liest daraus APP_VERSION."""
+    neu = code = None
+    try:
+        code = url_lesen(APP_QUELLE_URL)
+        treffer = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']',
+                            code.decode("utf-8"), re.MULTILINE)
+        neu = treffer.group(1) if treffer else None
+    except Exception:
+        pass
+    root.after(0, app_pruefung_fertig, neu, code)
+
+
+def app_pruefung_fertig(neu, code):
+    _hintergrund_fertig()
+    if not neu:
+        status_label.config(text=t("pruefung_abgebrochen"), fg=ERROR)
+        messagebox.showwarning(t("app_fehler_titel"), t("app_fehler_msg", aktuell=APP_VERSION))
+        return
+    if versions_tupel(neu) <= versions_tupel(APP_VERSION):
+        status_label.config(text=t("app_aktuell_status", aktuell=APP_VERSION), fg=SUCCESS)
+        messagebox.showinfo(t("app_aktuell_titel"), t("app_aktuell_msg", aktuell=APP_VERSION))
+        return
+    if not messagebox.askyesno(t("app_verfuegbar_titel"),
+                               t("app_verfuegbar_msg", neu=neu, aktuell=APP_VERSION)):
+        status_label.config(text=t("app_abgebrochen"), fg=SUBTEXT)
+        return
+    _hintergrund_aufgabe(t("app_aktualisiere"), app_update_worker, neu, code)
+
+
+def app_update_worker(neu, code):
+    try:
+        fehler = app_dateien_ersetzen(code)
+    except Exception as e:  # z. B. SyntaxError im geladenen Code
+        fehler = str(e) or type(e).__name__
+    root.after(0, app_update_fertig, neu, fehler)
+
+
+def app_update_fertig(neu, fehler):
+    _hintergrund_fertig()
+    if fehler:
+        status_label.config(text=t("fehlgeschlagen", aktion=t("wort_update"), detail=fehler),
+                            fg=ERROR)
+        return
+    status_label.config(text=t("app_fertig", neu=neu), fg=SUCCESS)
+    root.after(1500, neustart_nach_update)
+
+
+def _bundle_von(pfad):
+    """Pfad der .app, wenn pfad in X.app/Contents/Resources liegt – sonst None."""
+    inhalt = os.path.dirname(os.path.dirname(pfad))
+    bundle = os.path.dirname(inhalt)
+    if os.path.basename(inhalt) == "Contents" and bundle.endswith(".app"):
+        return bundle
+    return None
+
+
+def _datei_ersetzen(ziel, code):
+    """Schreibt code atomar nach ziel (erst Hilfsdatei, dann umbenennen)."""
+    hilfsdatei = ziel + ".neu"
+    with open(hilfsdatei, "wb") as f:
+        f.write(code)
+    try:
+        shutil.copymode(ziel, hilfsdatei)
+    except OSError:
+        pass
+    os.replace(hilfsdatei, ziel)
+
+
+def _letzte_zeile(text):
+    zeilen = (text or "").strip().splitlines()
+    return zeilen[-1] if zeilen else t("unbekannter_fehler")
+
+
+def app_dateien_ersetzen(code):
+    """Aktualisiert die App-Dateien; gibt None oder eine Fehlermeldung zurück.
+
+    Git-Klon: „git pull --ff-only“ (lokale Änderungen bleiben unangetastet,
+    bei Konflikten bricht es ab). Sonst (ZIP-Download) wird MarkItDown.py durch
+    die geladene Datei ersetzt. Eine macOS-App erhält die neue Gui.py und wird
+    neu signiert (wie app_aktualisieren.sh).
+    """
+    compile(code, "MarkItDown.py", "exec")  # nur gültigen Python-Code übernehmen
+
+    hier = os.path.abspath(__file__)
+    eigenes_bundle = _bundle_von(hier)
+    projekt = os.path.dirname(eigenes_bundle) if eigenes_bundle else os.path.dirname(hier)
+    quelle = os.path.join(projekt, "MarkItDown.py") if eigenes_bundle else hier
+
+    # 1. Projektordner (im App-Bundle nur nebenbei, falls er daneben liegt)
+    if os.path.isfile(quelle):
+        try:
+            if os.path.isdir(os.path.join(projekt, ".git")) and shutil.which("git"):
+                ergebnis = subprocess.run(["git", "-C", projekt, "pull", "--ff-only"],
+                                          capture_output=True, text=True, timeout=120)
+                if ergebnis.returncode != 0:
+                    raise OSError("git pull: " + _letzte_zeile(ergebnis.stderr))
+                with open(quelle, "rb") as f:
+                    code = f.read()  # Stand nach dem Pull auch für die App verwenden
+            else:
+                _datei_ersetzen(quelle, code)
+        except (OSError, subprocess.SubprocessError) as e:
+            if not eigenes_bundle:
+                return str(e)
+
+    # 2. macOS-App: eigene oder die neben MarkItDown.py liegende
+    bundle = eigenes_bundle
+    if bundle is None and sys.platform == "darwin":
+        kandidat = os.path.join(projekt, "MarkItDown.app")
+        bundle = kandidat if os.path.isdir(kandidat) else None
+    if bundle:
+        try:
+            _datei_ersetzen(os.path.join(bundle, "Contents", "Resources", "Gui.py"), code)
+        except OSError as e:
+            if eigenes_bundle:
+                return str(e)
+        else:
+            try:
+                subprocess.run(["xattr", "-cr", bundle], capture_output=True)
+                subprocess.run(["codesign", "--force", "--deep", "--sign", "-", bundle],
+                               capture_output=True)
+            except OSError:
+                pass  # ohne Signatur startet die lokal geänderte App trotzdem
+    return None
 
 
 def freier_zielpfad(ordner, name):
@@ -934,7 +1271,14 @@ for thema_name in THEMEN:
 farben_menue.add_separator()
 farben_menue.add_command(label=t("eigene_akzent"), command=akzent_waehlen)
 
+einstellungen_menue.add_command(
+    label=t("menue_info", app=APP_VERSION, py=".".join(map(str, sys.version_info[:3]))),
+    state="disabled")
+einstellungen_menue.add_separator()
 einstellungen_menue.add_cascade(label=t("menue_farben"), menu=farben_menue)
+einstellungen_menue.add_separator()
+einstellungen_menue.add_command(label=t("menue_python"), command=python_pruefen)
+einstellungen_menue.add_command(label=t("menue_app"), command=app_pruefen)
 
 zahnrad = tk.Label(root, text="⚙", font=(FONT, 20), bg=BG, fg=SUBTEXT)
 zahnrad.place(relx=1.0, x=-14, y=10, anchor="ne")

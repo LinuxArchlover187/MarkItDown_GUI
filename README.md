@@ -14,11 +14,12 @@ files to Markdown. It is a thin GUI wrapper around the Python package
 - Pick files via a dialog and convert them to Markdown (up to 20 per run)
 - Dark theme with a purple accent (default); five color schemes and a custom accent
   color in the settings menu (see [Settings](#settings))
+- Checks for new versions of Python and of the app itself, and updates the app with one
+  click (see [Updating](#updating))
 - Progress bar during conversion, installation and update checks
 - Installs `markitdown[all]` on demand, directly from the interface
 - Checks for compatible updates of the `markitdown` package within the version range `>=0.1,<0.2`
-  (the GUI itself is not updated by this check; update it via `git pull`)
-- Restarts itself automatically after a `markitdown` update
+- Restarts itself automatically after a `markitdown` or app update
 - Interface in German or English, depending on the system language
 - Packaged as a signed `MarkItDown.app` for macOS
 
@@ -229,6 +230,7 @@ terminal.
 ## Settings
 
 Click the **gear icon (⚙)** in the top right corner of the window. A drop-down menu opens.
+Its first line shows the installed app version and Python version.
 
 - **Colors** (German: *Farben*): choose one of five color schemes – Violet (default),
   Blue, Green, Amber or Light. The window changes color immediately, no restart needed.
@@ -236,20 +238,49 @@ Click the **gear icon (⚙)** in the top right corner of the window. A drop-down
   category labels and the hover effects. Choosing a color scheme again resets the
   custom accent color.
 
-Your choice is saved in `~/.markitdown_gui_settings.json` (in your home folder) and is
-used the next time you start the app. To go back to the default colors, choose
+- **Check & update Python version …** (German: *Python-Version prüfen &
+  aktualisieren*): see [Updating Python](#updating-python).
+- **Check & update app version …** (German: *App-Version prüfen & aktualisieren*):
+  see [Updating](#updating).
+
+Your color choice is saved in `~/.markitdown_gui_settings.json` (in your home folder)
+and is used the next time you start the app. To go back to the default colors, choose
 **Violet** or delete that file.
 
 ## Updating
 
-- **The app itself:**
-  - **With git:** open a terminal in the program folder and run `git pull`.
-    On macOS, run `./app_aktualisieren.sh` afterwards so that `MarkItDown.app` uses the
-    new version.
-  - **With ZIP:** download the ZIP again and replace the folder.
+- **The app itself:** click the gear icon → **Check & update app version …**. The app
+  compares its version with the newest version on GitHub. If there is a newer one, click
+  **Yes**: the app updates itself and restarts.
+  - In a folder downloaded **with git**, the app runs `git pull`. If you changed files
+    yourself, `git pull` may refuse; the app then shows the reason and changes nothing.
+  - In a folder downloaded **as ZIP**, the app replaces `MarkItDown.py` with the new
+    version.
+  - On **macOS**, `MarkItDown.app` gets the new version as well and is signed again.
+
+  You can also update by hand: run `git pull` in the program folder (on macOS followed by
+  `./app_aktualisieren.sh`), or download the ZIP again and replace the folder.
 - **The `markitdown` package:** click **Check for updates** (German: *Auf Updates
   prüfen*) below the main button. When a new version is installed, the app restarts by
   itself.
+
+### Updating Python
+
+Click the gear icon → **Check & update Python version …**. The app compares your Python
+with the newest release on python.org.
+
+- **Update within your Python series** (for example 3.13.2 → 3.13.9): this is offered
+  first. The new version replaces the old one and `markitdown` stays installed. Click
+  **Yes** to open the download page, then install it like in Step 1 of your system.
+- **Newer Python series** (for example 3.13 → 3.15): install it from the download page as
+  well. After installing, start the app again; it asks once to install `markitdown` for
+  the new Python version. On macOS, `MarkItDown.app` uses the newest installed Python
+  from python.org automatically.
+- **Linux and Homebrew:** Python is updated with your package manager. The app shows the
+  command, for example `sudo apt upgrade python3`, `sudo dnf upgrade python3`,
+  `sudo pacman -Syu` or `brew upgrade python`.
+
+The app never installs Python by itself; it only shows what is available and where to get it.
 
 ## Development
 
@@ -260,7 +291,11 @@ After changing `MarkItDown.py`, rebuild and re-sign the app:
 ```
 
 The script copies `MarkItDown.py` to `MarkItDown.app/Contents/Resources/Gui.py`
-and re-signs the app.
+and re-signs the app. The app launcher uses the newest installed python.org Python.
+
+To publish a new version, increase `APP_VERSION` at the top of `MarkItDown.py`
+(for example from `"1.0.0"` to `"1.0.1"`), run `./app_aktualisieren.sh` and push to
+`main`. Installed apps compare their own `APP_VERSION` with the one on GitHub.
 
 ## Requirements
 

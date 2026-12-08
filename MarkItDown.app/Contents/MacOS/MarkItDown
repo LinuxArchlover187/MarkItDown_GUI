@@ -1,11 +1,22 @@
 #!/bin/zsh
-# Startet die MarkItDown-GUI mit dem Python, in dem markitdown installiert ist.
+# Startet die MarkItDown-GUI mit dem neuesten python.org-Python (3.x).
+# Nach einem Python-Update (Einstellungen → Python-Version prüfen) wird so
+# automatisch die neue Version genutzt; fehlt markitdown dort, bietet die App
+# die Installation an.
 # Das Skript liegt als Kopie in der App (Resources/Gui.py), weil macOS
 # Finder-Apps den Zugriff auf den Schreibtisch verwehrt (TCC).
 # "arch -arm64": LaunchServices startet das Universal-Python sonst als
 # x86_64, wofür numpy nicht installiert ist.
 # Nach Änderungen am Original: app_aktualisieren.sh ausführen.
-cd "$HOME"
 APP_DIR="${0:A:h:h}"
-exec arch -arm64 "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3" \
-    "$APP_DIR/Resources/Gui.py"
+cd "$HOME"
+PY=""
+# Versionsordner numerisch absteigend sortiert (3.15 vor 3.9), nur Ordner.
+for v in /Library/Frameworks/Python.framework/Versions/3.*(N/nOn); do
+    if [[ -x "$v/bin/python3" ]]; then
+        PY="$v/bin/python3"
+        break
+    fi
+done
+[[ -z "$PY" ]] && PY="$(command -v python3)"
+exec arch -arm64 "$PY" "$APP_DIR/Resources/Gui.py"
