@@ -83,7 +83,6 @@ TEXTE = {
         "liste_medien": "Bilder (mit OCR) · Audio (WAV, MP3)",
         "liste_sonstiges": "EPUB · ZIP-Archive · Textdateien",
         "button": "Dateien auswählen & konvertieren",
-        "update_link": "Auf Updates prüfen",
         "nicht_installiert": "markitdown ist nicht installiert – Klick auf den Button startet die Installation",
         "install_titel": "MarkItDown fehlt",
         "install_frage": "Das Python-Paket „markitdown“ ist auf diesem Computer nicht installiert.\n\n"
@@ -128,7 +127,7 @@ TEXTE = {
         "nicht_uebernommen_titel": "Update nicht übernommen",
         "nicht_uebernommen_msg": "Das Update auf Version {ziel} ist nicht aktiv.\n"
                                  "Installiert: {aktuell}.\n\n"
-                                 "Bitte erneut „Auf Updates prüfen“ oder das Programm vollständig neu starten.",
+                                 "Bitte erneut „markitdown prüfen & aktualisieren“ (Zahnrad-Menü) oder das Programm vollständig neu starten.",
         "keine_neuere": "Keine neuere Version installiert (Version {aktuell})",
         "konvertiere": "Konvertiere Datei {nummer} von {gesamt} …",
         "konvertiert_ok": "✓ {ok} von {gesamt} Datei(en) konvertiert",
@@ -151,6 +150,7 @@ TEXTE = {
         "thema_hell": "Hell",
         "eigene_akzent": "Eigene Akzentfarbe …",
         "akzent_titel": "Akzentfarbe wählen",
+        "menue_markitdown": "markitdown prüfen & aktualisieren …",
         "menue_python": "Python-Version prüfen & aktualisieren …",
         "menue_app": "App-Version prüfen & aktualisieren …",
         "python_suche": "Suche nach Python-Versionen …",
@@ -208,7 +208,6 @@ TEXTE = {
         "liste_medien": "Images (with OCR) · Audio (WAV, MP3)",
         "liste_sonstiges": "EPUB · ZIP archives · Text files",
         "button": "Select files & convert",
-        "update_link": "Check for updates",
         "nicht_installiert": "markitdown is not installed – click the button to start the installation",
         "install_titel": "MarkItDown missing",
         "install_frage": "The Python package “markitdown” is not installed on this computer.\n\n"
@@ -253,7 +252,7 @@ TEXTE = {
         "nicht_uebernommen_titel": "Update not applied",
         "nicht_uebernommen_msg": "The update to version {ziel} is not active.\n"
                                  "Installed: {aktuell}.\n\n"
-                                 "Please use “Check for updates” again or fully restart the program.",
+                                 "Please use “Check & update markitdown” (gear menu) again or fully restart the program.",
         "keine_neuere": "No newer version installed (version {aktuell})",
         "konvertiere": "Converting file {nummer} of {gesamt} …",
         "konvertiert_ok": "✓ {ok} of {gesamt} file(s) converted",
@@ -276,6 +275,7 @@ TEXTE = {
         "thema_hell": "Light",
         "eigene_akzent": "Custom accent color …",
         "akzent_titel": "Choose accent color",
+        "menue_markitdown": "Check & update markitdown …",
         "menue_python": "Check & update Python version …",
         "menue_app": "Check & update app version …",
         "python_suche": "Searching for Python versions …",
@@ -1216,18 +1216,6 @@ btn.bind("<Button-1>", datei_waehlen)
 btn.bind("<Enter>", lambda e: btn.config(bg=BUTTON_HOVER))
 btn.bind("<Leave>", lambda e: btn.config(bg=BUTTON_BG))
 
-# Update-Link (dezent unter dem Button)
-update_link = tk.Label(root, text=t("update_link"),
-                       font=(FONT, 11, "underline"), bg=BG, fg=SUBTEXT)
-update_link.pack()
-try:
-    update_link.config(cursor="pointinghand")  # macOS
-except tk.TclError:
-    update_link.config(cursor="hand2")  # Windows / Linux
-update_link.bind("<Button-1>", auf_updates_pruefen)
-update_link.bind("<Enter>", lambda e: update_link.config(fg=ACCENT_HOVER))
-update_link.bind("<Leave>", lambda e: update_link.config(fg=SUBTEXT))
-
 # Statuszeile
 status_label = tk.Label(root, text="", font=(FONT, 12),
                         bg=BG, fg=SUBTEXT, wraplength=420)
@@ -1282,6 +1270,7 @@ einstellungen_menue.add_command(
 einstellungen_menue.add_separator()
 einstellungen_menue.add_cascade(label=t("menue_farben"), menu=farben_menue)
 einstellungen_menue.add_separator()
+einstellungen_menue.add_command(label=t("menue_markitdown"), command=auf_updates_pruefen)
 einstellungen_menue.add_command(label=t("menue_python"), command=python_pruefen)
 einstellungen_menue.add_command(label=t("menue_app"), command=app_pruefen)
 
@@ -1319,7 +1308,7 @@ def farben_anwenden(alt):
         return farbe
 
     root.configure(bg=BG)
-    for label in (titel_label, untertitel_label, update_link, zahnrad):
+    for label in (titel_label, untertitel_label, zahnrad):
         label.config(bg=BG, fg=umrechnen(label.cget("fg")))
     titel_label.config(fg=TEXT)
     status_label.config(bg=BG, fg=umrechnen(status_label.cget("fg")))

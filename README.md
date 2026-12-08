@@ -238,6 +238,8 @@ Its first line shows the installed app version and Python version.
   category labels and the hover effects. Choosing a color scheme again resets the
   custom accent color.
 
+- **Check & update markitdown …** (German: *markitdown prüfen & aktualisieren*):
+  see [Updating](#updating).
 - **Check & update Python version …** (German: *Python-Version prüfen &
   aktualisieren*): see [Updating Python](#updating-python).
 - **Check & update app version …** (German: *App-Version prüfen & aktualisieren*):
@@ -260,9 +262,9 @@ and is used the next time you start the app. To go back to the default colors, c
 
   You can also update by hand: run `git pull` in the program folder (on macOS followed by
   `./app_aktualisieren.sh`), or download the ZIP again and replace the folder.
-- **The `markitdown` package:** click **Check for updates** (German: *Auf Updates
-  prüfen*) below the main button. When a new version is installed, the app restarts by
-  itself.
+- **The `markitdown` package:** click the gear icon → **Check & update markitdown …**.
+  The app looks for compatible updates (version range `>=0.1,<0.2`) on PyPI and asks
+  before installing. When a new version is installed, the app restarts by itself.
 
 ### Updating Python
 
