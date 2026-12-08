@@ -14,7 +14,9 @@ files to Markdown. It is a thin GUI wrapper around the Python package
 - Pick files via a dialog and convert them to Markdown (up to 20 per run)
 - Dark theme with a purple accent
 - Installs `markitdown[all]` on demand, directly from the interface
-- Checks for compatible updates within the version range `>=0.1,<0.2`
+- Checks for compatible updates of the `markitdown` package within the version range `>=0.1,<0.2`
+  (the GUI itself is not updated by this check; update it via `git pull`)
+- Restarts itself automatically after a `markitdown` update
 - Packaged as a signed `MarkItDown.app` for macOS
 
 ## Usage
@@ -47,6 +49,23 @@ No code editor is required — only Python.
    `pythonw`, so it starts without a console window.
 
 Alternatively, run `python MarkItDown.py` from a terminal.
+
+### Linux
+
+Linux support is developed on the branch `feature/linux-port` and is not yet merged into `main`.
+Check out that branch to use it (`git checkout feature/linux-port`).
+
+1. Install Python 3 **with Tk support** (tkinter is a separate package on many distributions):
+   - Debian/Ubuntu: `sudo apt install python3 python3-tk python3-venv python3-pip`
+   - Fedora: `sudo dnf install python3 python3-tkinter`
+   - Arch: `sudo pacman -S python tk`
+2. Start the app with `python3 MarkItDown.py`.
+3. Optional: add a start menu entry with `./linux_startmenue.sh`. Remove it later by
+   deleting `~/.local/share/applications/markitdown-gui.desktop`.
+
+On distributions that block `pip` in the system Python (PEP 668, e.g. recent
+Debian/Ubuntu/Fedora), the app installs `markitdown` into its own environment at
+`~/.local/share/markitdown-gui/venv` and restarts itself with that Python.
 
 ## Development
 

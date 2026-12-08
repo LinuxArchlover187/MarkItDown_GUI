@@ -6,9 +6,22 @@ import subprocess
 import sys
 import threading
 import urllib.request
-import tkinter as tk
 from importlib.metadata import PackageNotFoundError, version as paket_version
-from tkinter import filedialog, messagebox
+
+# tkinter fehlt auf manchen Linux-Systemen (eigenes Paket) – dann freundlich beenden.
+try:
+    import tkinter as tk
+    from tkinter import filedialog, messagebox
+except ImportError:
+    if sys.platform.startswith("linux"):
+        print("MarkItDown GUI braucht tkinter. Installation je nach Distribution:\n"
+              "  Debian/Ubuntu: sudo apt install python3-tk\n"
+              "  Fedora:        sudo dnf install python3-tkinter\n"
+              "  Arch:          sudo pacman -S tk", file=sys.stderr)
+    else:
+        print("MarkItDown GUI braucht tkinter. Bitte Python von python.org "
+              "mit Tk-Unterstützung installieren.", file=sys.stderr)
+    sys.exit(1)
 
 # markitdown darf beim Start fehlen – die GUI bietet dann die Installation an.
 try:
@@ -47,6 +60,30 @@ MARKITDOWN_SPEC = MARKITDOWN_PAKET + MARKITDOWN_SPANNE
 
 # Merkdatei, um nach einem Update beim nächsten Start das Ergebnis zu prüfen.
 UPDATE_MARKER = os.path.join(os.path.expanduser("~"), ".markitdown_gui_update.json")
+
+# Eigene Python-Umgebung für Systeme, die pip ins System-Python sperren (PEP 668,
+# z. B. aktuelles Debian/Ubuntu/Fedora oder Homebrew-Python).
+VENV_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "markitdown-gui", "venv")
+if sys.platform == "win32":
+    VENV_PYTHON = os.path.join(VENV_DIR, "Scripts", "python.exe")
+else:
+    VENV_PYTHON = os.path.join(VENV_DIR, "bin", "python")
+PEP668_MARKER = "externally-managed-environment"
+
+
+def _losgeloest_kwargs():
+    """Popen-Argumente, damit die neue Instanz unabhängig vom alten Prozess läuft."""
+    if sys.platform == "win32":
+        return {"creationflags": subprocess.DETACHED_PROCESS
+                | subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {}
+
+
+# Liegt markitdown nur in der eigenen Umgebung, mit deren Python neu starten.
+if (MarkItDown is None and os.path.exists(VENV_PYTHON)
+        and os.path.realpath(sys.executable) != os.path.realpath(VENV_PYTHON)):
+    subprocess.Popen([VENV_PYTHON, os.path.abspath(sys.argv[0])], **_losgeloest_kwargs())
+    sys.exit(0)
 
 installation_laeuft = False
 konvertierung_laeuft = False
@@ -118,32 +155,62 @@ def markitdown_installieren(upgrade=False):
     if upgrade:
         cmd.append("--upgrade")
     ergebnis = subprocess.run(cmd, capture_output=True, text=True)
+    if ergebnis.returncode != 0 and PEP668_MARKER in (ergebnis.stderr or ""):
+        # System-Python ist gesperrt: Installation in die eigene Umgebung verlagern.
+        ergebnis = venv_installieren(upgrade)
+        root.after(0, venv_fertig, ergebnis, upgrade)
+        return
     if ergebnis.returncode != 0:
         # Ohne Schreibrechte ins System-Python: ins Benutzerverzeichnis installieren
         ergebnis = subprocess.run(cmd + ["--user"], capture_output=True, text=True)
     root.after(0, installation_fertig, ergebnis, upgrade)
 
 
-def neustart_nach_update():
+def venv_installieren(upgrade=False):
+    """Legt bei Bedarf eine eigene Umgebung an und installiert markitdown dort.
+
+    Gibt ein Ergebnis mit returncode/stderr zurück (wie subprocess.run).
+    """
+    if not os.path.exists(VENV_PYTHON):
+        os.makedirs(os.path.dirname(VENV_DIR), exist_ok=True)
+        anlage = subprocess.run([sys.executable, "-m", "venv", VENV_DIR],
+                                capture_output=True, text=True)
+        if anlage.returncode != 0:
+            return anlage
+    cmd = [VENV_PYTHON, "-m", "pip", "install", MARKITDOWN_SPEC]
+    if upgrade:
+        cmd.append("--upgrade")
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def venv_fertig(ergebnis, upgrade=False):
+    """Nach Installation in der eigenen Umgebung: mit deren Python neu starten."""
+    global installation_laeuft
+    if ergebnis.returncode != 0:
+        installation_fertig(ergebnis, upgrade)  # zeigt den Fehler an
+        installation_laeuft = False
+        return
+    installation_laeuft = False
+    status_label.config(text="✓ Installiert – Programm startet neu …", fg=SUCCESS)
+    root.after(1500, lambda: neustart_nach_update(VENV_PYTHON))
+
+
+def neustart_nach_update(python=None):
     """Startet eine neue Instanz der App und beendet die aktuelle.
 
     Ein bereits importiertes Modul lässt sich im laufenden Prozess nicht
     zuverlässig austauschen – darum wird die App nach dem Update neu gestartet.
+    ``python`` gibt das Python an, mit dem neu gestartet wird (Standard: aktuelles).
     """
     skript = os.path.abspath(sys.argv[0])
     # macOS-App: Gui.py liegt in MarkItDown.app/Contents/Resources/
     bundle = os.path.dirname(os.path.dirname(os.path.dirname(skript)))
     try:
-        if sys.platform == "darwin" and bundle.endswith(".app"):
+        if python is None and sys.platform == "darwin" and bundle.endswith(".app"):
             # "open -n" startet das Bundle über den Launcher (mit arch -arm64).
             subprocess.Popen(["open", "-n", bundle])
         else:
-            kwargs = {}
-            if sys.platform == "win32":
-                # Neue Instanz unabhängig vom alten Prozess laufen lassen.
-                kwargs["creationflags"] = (subprocess.DETACHED_PROCESS
-                                           | subprocess.CREATE_NEW_PROCESS_GROUP)
-            subprocess.Popen([sys.executable, skript], **kwargs)
+            subprocess.Popen([python or sys.executable, skript], **_losgeloest_kwargs())
     except OSError as fehler:
         status_label.config(
             text=f"✓ Update installiert – bitte das Programm manuell neu starten ({fehler})",
@@ -181,8 +248,13 @@ def installation_fertig(ergebnis, upgrade=False):
                 "markitdown wurde heruntergeladen und installiert.\n\n"
                 "Bitte starte das Programm neu.")
     else:
-        zeilen = (ergebnis.stderr or "").strip().splitlines()
+        stderr = ergebnis.stderr or ""
+        zeilen = stderr.strip().splitlines()
         detail = zeilen[-1] if zeilen else "unbekannter Fehler"
+        if "ensurepip" in stderr or "No module named venv" in stderr:
+            detail = "python3-venv installieren (z. B. sudo apt install python3-venv)"
+        elif "No module named pip" in stderr:
+            detail = "python3-pip installieren (z. B. sudo apt install python3-pip)"
         status_label.config(text=f"✗ {aktion} fehlgeschlagen: {detail}", fg=ERROR)
 
 
