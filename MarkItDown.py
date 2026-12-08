@@ -881,13 +881,18 @@ def app_pruefen():
 
 
 def app_pruefen_worker():
-    """Lädt MarkItDown.py von GitHub und liest daraus APP_VERSION."""
+    """Lädt MarkItDown.py von GitHub und liest daraus APP_VERSION.
+
+    neu ist None, wenn die Datei nicht geladen werden konnte (Netzwerkfehler).
+    Fehlt APP_VERSION in der geladenen Datei, stammt sie aus der Zeit vor der
+    Versionsprüfung – sie ist also älter als diese App (neu = "0").
+    """
     neu = code = None
     try:
         code = url_lesen(APP_QUELLE_URL)
         treffer = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']',
                             code.decode("utf-8"), re.MULTILINE)
-        neu = treffer.group(1) if treffer else None
+        neu = treffer.group(1) if treffer else "0"
     except Exception:
         pass
     root.after(0, app_pruefung_fertig, neu, code)
@@ -895,7 +900,7 @@ def app_pruefen_worker():
 
 def app_pruefung_fertig(neu, code):
     _hintergrund_fertig()
-    if not neu:
+    if neu is None:
         status_label.config(text=t("pruefung_abgebrochen"), fg=ERROR)
         messagebox.showwarning(t("app_fehler_titel"), t("app_fehler_msg", aktuell=APP_VERSION))
         return
