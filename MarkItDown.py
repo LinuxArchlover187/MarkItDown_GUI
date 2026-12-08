@@ -1,6 +1,8 @@
 import importlib
 import json
+import locale
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -8,19 +10,227 @@ import threading
 import urllib.request
 from importlib.metadata import PackageNotFoundError, version as paket_version
 
+
+def _ist_deutsch(kennung):
+    """True, wenn eine Sprachkennung (z. B. 'de_DE', 'de-AT', 'German_Germany') deutsch ist."""
+    k = (kennung or "").strip().lower()
+    return bool(re.match(r"de([-_.@:]|$)", k)) or k.startswith("german")
+
+
+def _systemsprache():
+    """'de' bei deutscher Systemsprache, sonst 'en'.
+
+    Windows: Sprach-ID der Benutzeroberfläche. macOS: bevorzugte Sprachenliste
+    der Systemeinstellungen (zuverlässiger als Umgebungsvariablen, wenn die App
+    per Doppelklick startet). Sonst: LANGUAGE/LC_ALL/LANG bzw. Python-Locale.
+    """
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            sprach_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            return "de" if (sprach_id & 0x3FF) == 0x07 else "en"  # 0x07 = Deutsch
+
+        if sys.platform == "darwin":
+            ergebnis = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                                      capture_output=True, text=True, timeout=5)
+            treffer = re.search(r'"?([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*)"?', ergebnis.stdout)
+            if treffer:
+                return "de" if _ist_deutsch(treffer.group(1)) else "en"
+
+        kandidaten = [os.environ.get(v) for v in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")]
+        try:
+            kandidaten.append(locale.getlocale()[0])
+        except (ValueError, TypeError):
+            pass
+        for kandidat in kandidaten:
+            if kandidat:
+                erste = kandidat.split(":")[0]   # LANGUAGE kann "de:en" sein
+                return "de" if _ist_deutsch(erste) else "en"
+    except Exception:
+        pass
+    return "en"
+
+
+# Sprache des Systems: Deutsch bei deutschem System, sonst Englisch.
+SPRACHE = _systemsprache()
+
+TEXTE = {
+    "de": {
+        "tk_linux": "MarkItDown GUI braucht tkinter. Installation je nach Distribution:\n"
+                    "  Debian/Ubuntu: sudo apt install python3-tk\n"
+                    "  Fedora:        sudo dnf install python3-tkinter\n"
+                    "  Arch:          sudo pacman -S tk",
+        "tk_sonst": "MarkItDown GUI braucht tkinter. Bitte Python von python.org "
+                    "mit Tk-Unterstützung installieren.",
+        "untertitel": "Dokumente in Markdown umwandeln",
+        "keine_datei": "Noch keine Dateien ausgewählt",
+        "kat_dokumente": "Dokumente",
+        "kat_web": "Web & Daten",
+        "kat_medien": "Medien",
+        "kat_sonstiges": "Sonstiges",
+        "liste_dokumente": "PDF · Word · PowerPoint · Excel · Outlook (.msg)",
+        "liste_web": "HTML · CSV · JSON · XML",
+        "liste_medien": "Bilder (mit OCR) · Audio (WAV, MP3)",
+        "liste_sonstiges": "EPUB · ZIP-Archive · Textdateien",
+        "button": "Dateien auswählen & konvertieren",
+        "update_link": "Auf Updates prüfen",
+        "bereit": "Bereit",
+        "nicht_installiert": "markitdown ist nicht installiert – Klick auf den Button startet die Installation",
+        "install_titel": "MarkItDown fehlt",
+        "install_frage": "Das Python-Paket „markitdown“ ist auf diesem Computer nicht installiert.\n\n"
+                         "Jetzt automatisch installieren?\n"
+                         "(benötigt Internet, kann einige Minuten dauern)",
+        "install_abgelehnt": "Ohne markitdown ist keine Konvertierung möglich",
+        "installiere": "Installiere markitdown … (kann einige Minuten dauern)",
+        "venv_fertig": "✓ Installiert – Programm startet neu …",
+        "neustart_fehler": "✓ Update installiert – bitte das Programm manuell neu starten ({fehler})",
+        "wort_update": "Update",
+        "wort_installation": "Installation",
+        "update_neustart": "✓ Update installiert – Programm startet neu …",
+        "download_titel": "Download abgeschlossen",
+        "bereit_msg": "markitdown wurde heruntergeladen und installiert.\n\nDu kannst jetzt Dateien konvertieren.",
+        "bereit_status": "✓ markitdown installiert – bereit",
+        "neustart_status": "Installation abgeschlossen – bitte das Programm neu starten",
+        "neustart_msg": "markitdown wurde heruntergeladen und installiert.\n\nBitte starte das Programm neu.",
+        "unbekannter_fehler": "unbekannter Fehler",
+        "hinweis_venv": "python3-venv installieren (z. B. sudo apt install python3-venv)",
+        "hinweis_pip": "python3-pip installieren (z. B. sudo apt install python3-pip)",
+        "fehlgeschlagen": "✗ {aktion} fehlgeschlagen: {detail}",
+        "suche_updates": "Suche nach Updates …",
+        "pruefung_fehler_titel": "Update-Prüfung fehlgeschlagen",
+        "pruefung_fehler_frage": "Die neueste Version konnte nicht ermittelt werden (Internet?).\n\n"
+                                 "Installierte Version: {aktuell}\n\n"
+                                 "Trotzdem versuchen zu aktualisieren?",
+        "pruefung_abgebrochen": "Update-Prüfung abgebrochen",
+        "unbekannt": "unbekannt",
+        "aktuell_status": "✓ Bereits aktuell (Version {aktuell})",
+        "aktuell_titel": "Aktuell",
+        "aktuell_msg": "Du hast bereits die neueste Version ({aktuell}).",
+        "verfuegbar_titel": "Update verfügbar",
+        "verfuegbar_msg": "Neue Version verfügbar: {neueste}\n"
+                          "Installiert: {aktuell}\n\n"
+                          "Jetzt aktualisieren?\n(nach dem Update das Programm neu starten)",
+        "update_abgebrochen": "Update abgebrochen",
+        "update_installiert": "Installiere Update … (kann einige Minuten dauern)",
+        "erfolg_status": "✓ Update auf Version {aktuell} erfolgreich",
+        "erfolg_titel": "Update erfolgreich",
+        "erfolg_msg": "Das Update wurde installiert.\nAktuelle Version: {aktuell}",
+        "nicht_uebernommen_status": "⚠ Update nicht übernommen",
+        "nicht_uebernommen_titel": "Update nicht übernommen",
+        "nicht_uebernommen_msg": "Das Update auf Version {ziel} ist nicht aktiv.\n"
+                                 "Installiert: {aktuell}.\n\n"
+                                 "Bitte erneut „Auf Updates prüfen“ oder das Programm vollständig neu starten.",
+        "keine_neuere": "Keine neuere Version installiert (Version {aktuell})",
+        "konvertiere": "Konvertiere Datei {nummer} von {gesamt} …",
+        "konvertiert_ok": "✓ {ok} von {gesamt} Datei(en) konvertiert",
+        "konvertiert_fehler": "{ok} von {gesamt} konvertiert – {fehler} Fehler",
+        "fehler_titel": "Fehler bei einigen Dateien",
+        "und_weitere": "… und {anzahl} weitere",
+        "waehlen_titel": "Dateien auswählen (Mehrfachauswahl möglich)",
+        "zu_viele_titel": "Zu viele Dateien",
+        "zu_viele_msg": "Bitte höchstens {anzahl} Dateien auf einmal auswählen.\n"
+                        "Du hast {gewaehlt} ausgewählt.",
+        "speichern_als": "Markdown speichern als",
+        "abgebrochen": "Speichern abgebrochen",
+        "zielordner": "Zielordner für die Markdown-Dateien",
+    },
+    "en": {
+        "tk_linux": "MarkItDown GUI needs tkinter. Install it depending on your distribution:\n"
+                    "  Debian/Ubuntu: sudo apt install python3-tk\n"
+                    "  Fedora:        sudo dnf install python3-tkinter\n"
+                    "  Arch:          sudo pacman -S tk",
+        "tk_sonst": "MarkItDown GUI needs tkinter. Please install Python from python.org "
+                    "with Tk support.",
+        "untertitel": "Convert documents to Markdown",
+        "keine_datei": "No files selected yet",
+        "kat_dokumente": "Documents",
+        "kat_web": "Web & Data",
+        "kat_medien": "Media",
+        "kat_sonstiges": "Other",
+        "liste_dokumente": "PDF · Word · PowerPoint · Excel · Outlook (.msg)",
+        "liste_web": "HTML · CSV · JSON · XML",
+        "liste_medien": "Images (with OCR) · Audio (WAV, MP3)",
+        "liste_sonstiges": "EPUB · ZIP archives · Text files",
+        "button": "Select files & convert",
+        "update_link": "Check for updates",
+        "bereit": "Ready",
+        "nicht_installiert": "markitdown is not installed – click the button to start the installation",
+        "install_titel": "MarkItDown missing",
+        "install_frage": "The Python package “markitdown” is not installed on this computer.\n\n"
+                         "Install it automatically now?\n"
+                         "(requires internet, may take a few minutes)",
+        "install_abgelehnt": "Without markitdown no conversion is possible",
+        "installiere": "Installing markitdown … (may take a few minutes)",
+        "venv_fertig": "✓ Installed – program is restarting …",
+        "neustart_fehler": "✓ Update installed – please restart the program manually ({fehler})",
+        "wort_update": "Update",
+        "wort_installation": "Installation",
+        "update_neustart": "✓ Update installed – program is restarting …",
+        "download_titel": "Download complete",
+        "bereit_msg": "markitdown was downloaded and installed.\n\nYou can now convert files.",
+        "bereit_status": "✓ markitdown installed – ready",
+        "neustart_status": "Installation complete – please restart the program",
+        "neustart_msg": "markitdown was downloaded and installed.\n\nPlease restart the program.",
+        "unbekannter_fehler": "unknown error",
+        "hinweis_venv": "install python3-venv (e.g. sudo apt install python3-venv)",
+        "hinweis_pip": "install python3-pip (e.g. sudo apt install python3-pip)",
+        "fehlgeschlagen": "✗ {aktion} failed: {detail}",
+        "suche_updates": "Searching for updates …",
+        "pruefung_fehler_titel": "Update check failed",
+        "pruefung_fehler_frage": "The latest version could not be determined (internet?).\n\n"
+                                 "Installed version: {aktuell}\n\n"
+                                 "Try to update anyway?",
+        "pruefung_abgebrochen": "Update check cancelled",
+        "unbekannt": "unknown",
+        "aktuell_status": "✓ Already up to date (version {aktuell})",
+        "aktuell_titel": "Up to date",
+        "aktuell_msg": "You already have the latest version ({aktuell}).",
+        "verfuegbar_titel": "Update available",
+        "verfuegbar_msg": "New version available: {neueste}\n"
+                          "Installed: {aktuell}\n\n"
+                          "Update now?\n(restart the program after the update)",
+        "update_abgebrochen": "Update cancelled",
+        "update_installiert": "Installing update … (may take a few minutes)",
+        "erfolg_status": "✓ Update to version {aktuell} successful",
+        "erfolg_titel": "Update successful",
+        "erfolg_msg": "The update was installed.\nCurrent version: {aktuell}",
+        "nicht_uebernommen_status": "⚠ Update not applied",
+        "nicht_uebernommen_titel": "Update not applied",
+        "nicht_uebernommen_msg": "The update to version {ziel} is not active.\n"
+                                 "Installed: {aktuell}.\n\n"
+                                 "Please use “Check for updates” again or fully restart the program.",
+        "keine_neuere": "No newer version installed (version {aktuell})",
+        "konvertiere": "Converting file {nummer} of {gesamt} …",
+        "konvertiert_ok": "✓ {ok} of {gesamt} file(s) converted",
+        "konvertiert_fehler": "{ok} of {gesamt} converted – {fehler} errors",
+        "fehler_titel": "Errors in some files",
+        "und_weitere": "… and {anzahl} more",
+        "waehlen_titel": "Select files (multiple selection possible)",
+        "zu_viele_titel": "Too many files",
+        "zu_viele_msg": "Please select at most {anzahl} files at once.\n"
+                        "You selected {gewaehlt}.",
+        "speichern_als": "Save Markdown as",
+        "abgebrochen": "Save cancelled",
+        "zielordner": "Target folder for the Markdown files",
+    },
+}
+
+
+def t(schluessel, **werte):
+    """Text in der erkannten Sprache (Englisch als Ersatz, falls ein Schlüssel fehlt)."""
+    satz = TEXTE.get(SPRACHE, TEXTE["en"]).get(schluessel) or TEXTE["en"][schluessel]
+    return satz.format(**werte) if werte else satz
+
+
 # tkinter fehlt auf manchen Linux-Systemen (eigenes Paket) – dann freundlich beenden.
 try:
     import tkinter as tk
     from tkinter import filedialog, messagebox
 except ImportError:
     if sys.platform.startswith("linux"):
-        print("MarkItDown GUI braucht tkinter. Installation je nach Distribution:\n"
-              "  Debian/Ubuntu: sudo apt install python3-tk\n"
-              "  Fedora:        sudo dnf install python3-tkinter\n"
-              "  Arch:          sudo pacman -S tk", file=sys.stderr)
+        print(t("tk_linux"), file=sys.stderr)
     else:
-        print("MarkItDown GUI braucht tkinter. Bitte Python von python.org "
-              "mit Tk-Unterstützung installieren.", file=sys.stderr)
+        print(t("tk_sonst"), file=sys.stderr)
     sys.exit(1)
 
 # markitdown darf beim Start fehlen – die GUI bietet dann die Installation an.
@@ -191,7 +401,7 @@ def venv_fertig(ergebnis, upgrade=False):
         installation_laeuft = False
         return
     installation_laeuft = False
-    status_label.config(text="✓ Installiert – Programm startet neu …", fg=SUCCESS)
+    status_label.config(text=t("venv_fertig"), fg=SUCCESS)
     root.after(1500, lambda: neustart_nach_update(VENV_PYTHON))
 
 
@@ -212,9 +422,7 @@ def neustart_nach_update(python=None):
         else:
             subprocess.Popen([python or sys.executable, skript], **_losgeloest_kwargs())
     except OSError as fehler:
-        status_label.config(
-            text=f"✓ Update installiert – bitte das Programm manuell neu starten ({fehler})",
-            fg=ERROR)
+        status_label.config(text=t("neustart_fehler", fehler=fehler), fg=ERROR)
         return
     root.destroy()  # beendet mainloop, die alte Instanz schließt sich
 
@@ -222,53 +430,41 @@ def neustart_nach_update(python=None):
 def installation_fertig(ergebnis, upgrade=False):
     global MarkItDown, installation_laeuft
     installation_laeuft = False
-    aktion = "Update" if upgrade else "Installation"
+    aktion = t("wort_update") if upgrade else t("wort_installation")
     if ergebnis.returncode == 0:
         if upgrade:
             # Nach dem Update automatisch neu starten; die Start-Prüfung meldet
             # danach, ob die neue Version aktiv ist.
-            status_label.config(text="✓ Update installiert – Programm startet neu …",
-                                fg=SUCCESS)
+            status_label.config(text=t("update_neustart"), fg=SUCCESS)
             root.after(1500, neustart_nach_update)
             return
         importlib.invalidate_caches()
         try:
             from markitdown import MarkItDown as MD
             MarkItDown = MD
-            status_label.config(text="✓ markitdown installiert – bereit", fg=SUCCESS)
-            messagebox.showinfo(
-                "Download abgeschlossen",
-                "markitdown wurde heruntergeladen und installiert.\n\n"
-                "Du kannst jetzt Dateien konvertieren.")
+            status_label.config(text=t("bereit_status"), fg=SUCCESS)
+            messagebox.showinfo(t("download_titel"), t("bereit_msg"))
         except ImportError:
-            status_label.config(text="Installation abgeschlossen – bitte das Programm neu starten",
-                                fg=SUCCESS)
-            messagebox.showinfo(
-                "Download abgeschlossen",
-                "markitdown wurde heruntergeladen und installiert.\n\n"
-                "Bitte starte das Programm neu.")
+            status_label.config(text=t("neustart_status"), fg=SUCCESS)
+            messagebox.showinfo(t("download_titel"), t("neustart_msg"))
     else:
         stderr = ergebnis.stderr or ""
         zeilen = stderr.strip().splitlines()
-        detail = zeilen[-1] if zeilen else "unbekannter Fehler"
+        detail = zeilen[-1] if zeilen else t("unbekannter_fehler")
         if "ensurepip" in stderr or "No module named venv" in stderr:
-            detail = "python3-venv installieren (z. B. sudo apt install python3-venv)"
+            detail = t("hinweis_venv")
         elif "No module named pip" in stderr:
-            detail = "python3-pip installieren (z. B. sudo apt install python3-pip)"
-        status_label.config(text=f"✗ {aktion} fehlgeschlagen: {detail}", fg=ERROR)
+            detail = t("hinweis_pip")
+        status_label.config(text=t("fehlgeschlagen", aktion=aktion, detail=detail), fg=ERROR)
 
 
 def installation_anbieten():
     global installation_laeuft
-    if not messagebox.askyesno(
-            "MarkItDown fehlt",
-            "Das Python-Paket „markitdown“ ist auf diesem Computer nicht installiert.\n\n"
-            "Jetzt automatisch installieren?\n"
-            "(benötigt Internet, kann einige Minuten dauern)"):
-        status_label.config(text="Ohne markitdown ist keine Konvertierung möglich", fg=ERROR)
+    if not messagebox.askyesno(t("install_titel"), t("install_frage")):
+        status_label.config(text=t("install_abgelehnt"), fg=ERROR)
         return
     installation_laeuft = True
-    status_label.config(text="Installiere markitdown … (kann einige Minuten dauern)", fg=SUBTEXT)
+    status_label.config(text=t("installiere"), fg=SUBTEXT)
     threading.Thread(target=markitdown_installieren, daemon=True).start()
 
 
@@ -281,7 +477,7 @@ def auf_updates_pruefen(event=None):
         installation_anbieten()
         return
     installation_laeuft = True  # blockiert Doppelklicks während der Prüfung
-    status_label.config(text="Suche nach Updates …", fg=SUBTEXT)
+    status_label.config(text=t("suche_updates"), fg=SUBTEXT)
     threading.Thread(target=version_pruefen_worker, daemon=True).start()
 
 
@@ -299,29 +495,24 @@ def version_pruefung_fertig(neueste):
     if neueste is None:
         # Neueste Version nicht ermittelbar (kein Internet / Fehler).
         if messagebox.askyesno(
-                "Update-Prüfung fehlgeschlagen",
-                "Die neueste Version konnte nicht ermittelt werden (Internet?).\n\n"
-                f"Installierte Version: {aktuell or 'unbekannt'}\n\n"
-                "Trotzdem versuchen zu aktualisieren?"):
+                t("pruefung_fehler_titel"),
+                t("pruefung_fehler_frage", aktuell=aktuell or t("unbekannt"))):
             update_starten(None)
         else:
-            status_label.config(text="Update-Prüfung abgebrochen", fg=SUBTEXT)
+            status_label.config(text=t("pruefung_abgebrochen"), fg=SUBTEXT)
         return
 
     if aktuell and Version is not None and Version(aktuell) >= Version(neueste):
-        status_label.config(text=f"✓ Bereits aktuell (Version {aktuell})", fg=SUCCESS)
-        messagebox.showinfo(
-            "Aktuell", f"Du hast bereits die neueste Version ({aktuell}).")
+        status_label.config(text=t("aktuell_status", aktuell=aktuell), fg=SUCCESS)
+        messagebox.showinfo(t("aktuell_titel"), t("aktuell_msg", aktuell=aktuell))
         return
 
     if messagebox.askyesno(
-            "Update verfügbar",
-            f"Neue Version verfügbar: {neueste}\n"
-            f"Installiert: {aktuell or 'unbekannt'}\n\n"
-            "Jetzt aktualisieren?\n(nach dem Update das Programm neu starten)"):
+            t("verfuegbar_titel"),
+            t("verfuegbar_msg", neueste=neueste, aktuell=aktuell or t("unbekannt"))):
         update_starten(neueste)
     else:
-        status_label.config(text="Update abgebrochen", fg=SUBTEXT)
+        status_label.config(text=t("update_abgebrochen"), fg=SUBTEXT)
 
 
 def update_starten(ziel):
@@ -329,7 +520,7 @@ def update_starten(ziel):
     global installation_laeuft
     update_geplant_merken(installierte_version(), ziel)
     installation_laeuft = True
-    status_label.config(text="Installiere Update … (kann einige Minuten dauern)", fg=SUBTEXT)
+    status_label.config(text=t("update_installiert"), fg=SUBTEXT)
     threading.Thread(target=markitdown_installieren, kwargs={"upgrade": True},
                      daemon=True).start()
 
@@ -369,21 +560,17 @@ def update_ergebnis_pruefen():
             erfolg = True
 
     if erfolg:
-        status_label.config(text=f"✓ Update auf Version {aktuell} erfolgreich", fg=SUCCESS)
-        messagebox.showinfo(
-            "Update erfolgreich",
-            f"Das Update wurde installiert.\nAktuelle Version: {aktuell}")
+        status_label.config(text=t("erfolg_status", aktuell=aktuell), fg=SUCCESS)
+        messagebox.showinfo(t("erfolg_titel"), t("erfolg_msg", aktuell=aktuell))
     elif ziel:
-        status_label.config(text="⚠ Update nicht übernommen", fg=ERROR)
+        status_label.config(text=t("nicht_uebernommen_status"), fg=ERROR)
         messagebox.showwarning(
-            "Update nicht übernommen",
-            f"Das Update auf Version {ziel} ist nicht aktiv.\n"
-            f"Installiert: {aktuell or 'unbekannt'}.\n\n"
-            "Bitte erneut „Auf Updates prüfen“ oder das Programm vollständig neu starten.")
+            t("nicht_uebernommen_titel"),
+            t("nicht_uebernommen_msg", ziel=ziel, aktuell=aktuell or t("unbekannt")))
     else:
         # Update versucht, aber kein Ziel bekannt und keine Änderung erkennbar.
         status_label.config(
-            text=f"Keine neuere Version installiert (Version {aktuell or 'unbekannt'})",
+            text=t("keine_neuere", aktuell=aktuell or t("unbekannt")),
             fg=SUBTEXT)
 
 
@@ -424,7 +611,7 @@ def konvertieren_worker(pfade, ziel_datei=None, ziel_ordner=None):
 
 def fortschritt_anzeigen(nummer, gesamt, name):
     datei_label.config(text=f"📄  {name}", fg=TEXT)
-    status_label.config(text=f"Konvertiere Datei {nummer} von {gesamt} …", fg=SUBTEXT)
+    status_label.config(text=t("konvertiere", nummer=nummer, gesamt=gesamt), fg=SUBTEXT)
 
 
 def konvertierung_fertig(gesamt, fehler):
@@ -432,14 +619,14 @@ def konvertierung_fertig(gesamt, fehler):
     konvertierung_laeuft = False
     ok = gesamt - len(fehler)
     if not fehler:
-        status_label.config(text=f"✓ {ok} von {gesamt} Datei(en) konvertiert", fg=SUCCESS)
+        status_label.config(text=t("konvertiert_ok", ok=ok, gesamt=gesamt), fg=SUCCESS)
     else:
-        status_label.config(text=f"{ok} von {gesamt} konvertiert – {len(fehler)} Fehler",
-                            fg=ERROR)
+        status_label.config(
+            text=t("konvertiert_fehler", ok=ok, gesamt=gesamt, fehler=len(fehler)), fg=ERROR)
         meldung = "\n".join(fehler[:10])
         if len(fehler) > 10:
-            meldung += f"\n… und {len(fehler) - 10} weitere"
-        messagebox.showwarning("Fehler bei einigen Dateien", meldung)
+            meldung += "\n" + t("und_weitere", anzahl=len(fehler) - 10)
+        messagebox.showwarning(t("fehler_titel"), meldung)
 
 
 def datei_waehlen(event=None):
@@ -450,31 +637,30 @@ def datei_waehlen(event=None):
         installation_anbieten()
         return
 
-    pfade = filedialog.askopenfilenames(title="Dateien auswählen (Mehrfachauswahl möglich)")
+    pfade = filedialog.askopenfilenames(title=t("waehlen_titel"))
     if not pfade:
         return
     if len(pfade) > MAX_DATEIEN:
         messagebox.showwarning(
-            "Zu viele Dateien",
-            f"Bitte höchstens {MAX_DATEIEN} Dateien auf einmal auswählen.\n"
-            f"Du hast {len(pfade)} ausgewählt.")
+            t("zu_viele_titel"),
+            t("zu_viele_msg", anzahl=MAX_DATEIEN, gewaehlt=len(pfade)))
         return
 
     if len(pfade) == 1:
         name = os.path.splitext(os.path.basename(pfade[0]))[0]
         ziel = filedialog.asksaveasfilename(
-            title="Markdown speichern als",
+            title=t("speichern_als"),
             defaultextension=".md",
             initialfile=f"{name}.md",
         )
         if not ziel:
-            status_label.config(text="Speichern abgebrochen", fg=SUBTEXT)
+            status_label.config(text=t("abgebrochen"), fg=SUBTEXT)
             return
         argumente = {"ziel_datei": ziel}
     else:
-        ordner = filedialog.askdirectory(title="Zielordner für die Markdown-Dateien")
+        ordner = filedialog.askdirectory(title=t("zielordner"))
         if not ordner:
-            status_label.config(text="Speichern abgebrochen", fg=SUBTEXT)
+            status_label.config(text=t("abgebrochen"), fg=SUBTEXT)
             return
         argumente = {"ziel_ordner": ordner}
 
@@ -501,23 +687,23 @@ root.resizable(False, False)
 # Kopfbereich
 tk.Label(root, text="MarkItDown GUI", font=(FONT, 26, "bold"),
          bg=BG, fg=TEXT).pack(pady=(28, 2))
-tk.Label(root, text="Dokumente in Markdown umwandeln",
+tk.Label(root, text=t("untertitel"),
          font=(FONT, 13), bg=BG, fg=SUBTEXT).pack()
 
 # Datei-Karte
 card = tk.Frame(root, bg=CARD)
 card.pack(fill="x", padx=32, pady=(24, 0), ipady=18)
 
-datei_label = tk.Label(card, text="Noch keine Dateien ausgewählt",
+datei_label = tk.Label(card, text=t("keine_datei"),
                        font=(FONT, 13), bg=CARD, fg=SUBTEXT)
 datei_label.pack(pady=(14, 8))
 
 # Unterstützte Formate (Quelle: github.com/microsoft/markitdown)
 formate = [
-    ("Dokumente", "PDF · Word · PowerPoint · Excel · Outlook (.msg)"),
-    ("Web & Daten", "HTML · CSV · JSON · XML"),
-    ("Medien", "Bilder (mit OCR) · Audio (WAV, MP3)"),
-    ("Sonstiges", "EPUB · ZIP-Archive · Textdateien"),
+    (t("kat_dokumente"), t("liste_dokumente")),
+    (t("kat_web"), t("liste_web")),
+    (t("kat_medien"), t("liste_medien")),
+    (t("kat_sonstiges"), t("liste_sonstiges")),
 ]
 format_frame = tk.Frame(card, bg=CARD)
 format_frame.pack(pady=(0, 4))
@@ -530,7 +716,7 @@ for zeile, (kategorie, liste) in enumerate(formate):
         row=zeile, column=1, sticky="w", pady=1)
 
 # Button (Label statt tk.Button, damit die Farbe auch auf macOS sichtbar ist)
-btn = tk.Label(root, text="Dateien auswählen & konvertieren",
+btn = tk.Label(root, text=t("button"),
                font=(FONT, 14, "bold"), bg=ACCENT, fg="white",
                padx=24, pady=12)
 btn.pack(pady=24)
@@ -543,7 +729,7 @@ btn.bind("<Enter>", lambda e: btn.config(bg=ACCENT_HOVER))
 btn.bind("<Leave>", lambda e: btn.config(bg=ACCENT))
 
 # Update-Link (dezent unter dem Button)
-update_link = tk.Label(root, text="Auf Updates prüfen",
+update_link = tk.Label(root, text=t("update_link"),
                        font=(FONT, 11, "underline"), bg=BG, fg=SUBTEXT)
 update_link.pack()
 try:
@@ -555,14 +741,12 @@ update_link.bind("<Enter>", lambda e: update_link.config(fg=ACCENT_HOVER))
 update_link.bind("<Leave>", lambda e: update_link.config(fg=SUBTEXT))
 
 # Statuszeile
-status_label = tk.Label(root, text="Bereit", font=(FONT, 12),
+status_label = tk.Label(root, text=t("bereit"), font=(FONT, 12),
                         bg=BG, fg=SUBTEXT, wraplength=420)
 status_label.pack(side="bottom", pady=(12, 16))
 
 if MarkItDown is None:
-    status_label.config(
-        text="markitdown ist nicht installiert – Klick auf den Button startet die Installation",
-        fg=ERROR)
+    status_label.config(text=t("nicht_installiert"), fg=ERROR)
 
 # Fenstergröße an den tatsächlichen Inhalt anpassen, statt sie fest zu verdrahten.
 # Unter Windows rendern die Schriften größer; mit fester Höhe würden der
